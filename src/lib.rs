@@ -11,6 +11,7 @@
 pub mod effects;
 pub mod engine;
 pub mod kits;
+pub mod lab;
 pub mod params;
 pub mod render;
 pub mod synth;

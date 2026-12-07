@@ -7,7 +7,9 @@ license = "MIT"
 default-run = "drum-synth"
 
 # Stand-alone project (not part of the Soniclaw or crug workspaces).
+# `shrug-ui/` is the alternative sound-lab skin built with shrug (egui_audio).
 [workspace]
+members = ["shrug-ui"]
 
 [lib]
 name = "drum_synth"
