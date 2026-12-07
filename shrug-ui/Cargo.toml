@@ -1,17 +1,17 @@
 [package]
-name = "drum-synth-shrug"
+name = "bromos-shrug"
 version = "1.4.0"
 edition = "2021"
-description = "Drum Synth sound lab, alternative skin built with the shrug (egui_audio) widget library"
+description = "Bromos sound lab, alternative skin built with the shrug (egui_audio) widget library"
 license = "MIT"
 
 [[bin]]
-name = "drum-synth-shrug"
+name = "bromos-shrug"
 path = "src/main.rs"
 
 [dependencies]
 # The engine, kits and sequencer, without the crug interface.
-drum-synth = { path = "..", default-features = false }
+bromos = { path = "..", default-features = false }
 egui_audio = { path = "../../shrug" }
 egui = "0.32"
 eframe = { version = "0.32", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }

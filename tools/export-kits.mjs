@@ -18,7 +18,7 @@ const info = {
   'west-african': ['West African Percussion', 'Djembe bass, tone and slap; bending talking drum, shekere, and high/low gankogui bells. Synthesized interpretations.'],
   'indian-2': ['Indian Percussion II', 'Mridangam bass, treble and muted strokes; kanjira, dhol, khanjari, and ghungroo bells. Synthesized interpretations.'],
   indian: ['Indian Percussion', 'Tabla, bending bayan, dholak, ghatam, and ringing manjira. Synthesized interpretations with open and muted strokes.'],
-  'original-refined': ['Drum Synth', 'Shaped pitch sweeps, independent layers, and focused noise filters.'],
+  'original-refined': ['Bromos', 'Shaped pitch sweeps, independent layers, and focused noise filters.'],
   '808-refined': ['808-inspired', 'Deep bass drums, crisp claps, and tightly tuned metallic hats.'],
   'electro-fm': ['Electro / FM', 'Triangle-weighted kicks, pulse snares, and FM percussion with sharper waveforms.'],
   minimal: ['Minimal', 'Short thumps, dry claps, delicate hats, and tiny tonal clicks.'],
@@ -26,7 +26,7 @@ const info = {
   'retro-arcade': ['Retro Arcade', 'Square-wave bleeps, narrow pulse tones, and triangle kicks with game-inspired pitch sweeps.'],
   'soft-dusty': ['Soft / Dusty', 'Gentle attacks, dark rattles, damped hats, and soft tonal knocks.'],
   industrial: ['Industrial', 'Saw-driven kicks and snares, pulse-metal clangs, and detuned hats.'],
-  original: ['Original', 'The first Drum Synth presets (library only; not offered in the demo).'],
+  original: ['Original', 'The first Drum Synth JS presets (library only; not offered in the demo).'],
   '808': ['808 (classic)', 'The first 808-inspired presets (library only; superseded by 808-inspired).'],
 };
 const world = {
