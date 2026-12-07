@@ -2,7 +2,7 @@
 //! `tools/export-kits.mjs` from the JS sources: for every kit, voice and two velocities
 //! it records the length, sums, peak and every 97th sample at 22.05 kHz.
 
-use drum_synth::*;
+use bromos::*;
 use serde_json::Value;
 
 fn golden() -> Value {

@@ -1,4 +1,4 @@
-//! The Drum Synth sound lab: the JS demo as a native crug window.
+//! The Bromos sound lab: the JS demo as a native crug window.
 //!
 //! Left: kit, pads, step sequencer and the shared effects. Right: the selected voice —
 //! hit strength, its waveform, audition / export, and every parameter group that acts
@@ -101,11 +101,11 @@ pub fn run(o: Options) -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([WIDTH, HEIGHT])
             .with_min_inner_size([1240.0, 760.0])
-            .with_title("Drum Synth"),
+            .with_title("Bromos"),
         ..Default::default()
     };
     eframe::run_native(
-        "Drum Synth",
+        "Bromos",
         options,
         Box::new(|cc| {
             install_theme(&cc.egui_ctx);
@@ -129,7 +129,7 @@ impl App {
     fn header(&mut self, ui: &mut Ui, core: &mut Core) {
         let pal = crug::theme(ui.ctx()).palette;
         ui.horizontal(|ui| {
-            ui.label(RichText::new("DRUM SYNTH").size(22.0).strong().color(LIME));
+            ui.label(RichText::new("BROMOS").size(22.0).strong().color(LIME));
             ui.label(RichText::new("NATIVE").size(11.0).color(pal.text_dim));
             ui.add_space(10.0);
             ui.label(
@@ -561,7 +561,7 @@ impl App {
         let voice = self.selected;
         let v = self.strength as f64 / 100.0;
         let name = format!(
-            "drum-synth-{}-{}-v{}.wav",
+            "bromos-{}-{}-v{}.wav",
             core.kit_id,
             voice.key(),
             self.strength.round()

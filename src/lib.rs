@@ -1,4 +1,4 @@
-//! # Drum Synth — native
+//! # Bromos
 //!
 //! A Rust port of Drum Synth JS: deterministic percussion synthesis, a Soniclaw
 //! playback engine with scheduling, hi-hat choking and delay/reverb sends, and a

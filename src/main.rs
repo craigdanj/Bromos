@@ -1,15 +1,15 @@
-//! `drum-synth` — the sound lab, plus offline rendering from the command line.
+//! `bromos` — the sound lab, plus offline rendering from the command line.
 //!
 //! ```text
-//! drum-synth                                   open the sound lab
-//! drum-synth --kit latin --no-audio            options: --kit, --voice, --device N, --no-audio, --play
-//! drum-synth render snare -o snare.wav         one hit  [--kit ID] [--velocity V] [--sample-rate N] [--set key=value …]
-//! drum-synth samples DIR                       every kit to DIR/<kit>/<voice or instrument>.wav (npm run samples)
-//! drum-synth kits                              list kits, voices and instruments
-//! drum-synth devices                           list audio outputs
+//! bromos                                   open the sound lab
+//! bromos --kit latin --no-audio            options: --kit, --voice, --device N, --no-audio, --play
+//! bromos render snare -o snare.wav         one hit  [--kit ID] [--velocity V] [--sample-rate N] [--set key=value …]
+//! bromos samples DIR                       every kit to DIR/<kit>/<voice or instrument>.wav (npm run samples)
+//! bromos kits                              list kits, voices and instruments
+//! bromos devices                           list audio outputs
 //! ```
 
-use drum_synth::{kits, render_params, wav, DrumSynth, Patch, RenderOptions, Voice};
+use bromos::{kits, render_params, wav, DrumSynth, Patch, RenderOptions, Voice};
 use std::path::{Path, PathBuf};
 
 fn arg(args: &[String], key: &str) -> Option<String> {
@@ -46,14 +46,14 @@ fn main() {
         _ => gui(&args),
     };
     if let Err(e) = result {
-        eprintln!("drum-synth: {e}");
+        eprintln!("bromos: {e}");
         std::process::exit(1);
     }
 }
 
 #[cfg(feature = "gui")]
 fn gui(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    drum_synth::ui::run(drum_synth::ui::Options {
+    bromos::ui::run(bromos::ui::Options {
         kit: arg(args, "--kit"),
         voice: arg(args, "--voice"),
         device: arg(args, "--device").and_then(|d| d.parse().ok()),
@@ -65,7 +65,7 @@ fn gui(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(not(feature = "gui"))]
 fn gui(_: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    Err("built without the `gui` feature; try `drum-synth render` or `drum-synth samples`".into())
+    Err("built without the `gui` feature; try `bromos render` or `bromos samples`".into())
 }
 
 fn cmd_render(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
@@ -73,8 +73,8 @@ fn cmd_render(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         "render: which voice? (kick, snare, clap, closedHat, openHat, tom, rim, cowbell)",
     )?)?;
     let kit_id = arg(args, "--kit").unwrap_or_else(|| "original".into());
-    let kit = kits::kit(&kit_id)
-        .ok_or_else(|| format!("unknown kit {kit_id:?} (see `drum-synth kits`)"))?;
+    let kit =
+        kits::kit(&kit_id).ok_or_else(|| format!("unknown kit {kit_id:?} (see `bromos kits`)"))?;
     let mut patch = Patch::new();
     for (i, a) in args.iter().enumerate() {
         if a == "--set" {
@@ -88,7 +88,7 @@ fn cmd_render(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    let params = drum_synth::merge_params(kit.params(voice), &patch)?;
+    let params = bromos::merge_params(kit.params(voice), &patch)?;
     let options = RenderOptions {
         sample_rate: arg(args, "--sample-rate")
             .map(|s| s.parse())
