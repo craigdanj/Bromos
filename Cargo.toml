@@ -1,10 +1,10 @@
 [package]
-name = "drum-synth"
+name = "bromos"
 version = "1.4.0"
 edition = "2021"
-description = "Drum Synth — deterministic percussion synthesis with a native desktop sound lab. Audio: Soniclaw. UI: crug."
+description = "Bromos — deterministic percussion synthesis with a native desktop sound lab. Audio: Soniclaw. UI: crug."
 license = "MIT"
-default-run = "drum-synth"
+default-run = "bromos"
 
 # Stand-alone project (not part of the Soniclaw or crug workspaces).
 # `shrug-ui/` is the alternative sound-lab skin built with shrug (egui_audio).
@@ -12,11 +12,11 @@ default-run = "drum-synth"
 members = ["shrug-ui"]
 
 [lib]
-name = "drum_synth"
+name = "bromos"
 path = "src/lib.rs"
 
 [[bin]]
-name = "drum-synth"
+name = "bromos"
 path = "src/main.rs"
 
 [features]

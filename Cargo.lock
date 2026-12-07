@@ -272,6 +272,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "bromos"
+version = "1.4.0"
+dependencies = [
+ "crug",
+ "eframe 0.38.0",
+ "egui 0.38.0",
+ "rfd",
+ "rtrb",
+ "serde",
+ "serde_json",
+ "soniclaw",
+]
+
+[[package]]
+name = "bromos-shrug"
+version = "1.4.0"
+dependencies = [
+ "bromos",
+ "eframe 0.32.3",
+ "egui 0.32.3",
+ "egui_audio",
+ "rfd",
+ "serde_json",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -685,32 +711,6 @@ name = "dpi"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
-
-[[package]]
-name = "drum-synth"
-version = "1.4.0"
-dependencies = [
- "crug",
- "eframe 0.38.0",
- "egui 0.38.0",
- "rfd",
- "rtrb",
- "serde",
- "serde_json",
- "soniclaw",
-]
-
-[[package]]
-name = "drum-synth-shrug"
-version = "1.4.0"
-dependencies = [
- "drum-synth",
- "eframe 0.32.3",
- "egui 0.32.3",
- "egui_audio",
- "rfd",
- "serde_json",
-]
 
 [[package]]
 name = "ecolor"

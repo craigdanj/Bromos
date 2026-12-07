@@ -121,7 +121,7 @@ fn start_live(engine: Engine, device: Option<usize>) -> Result<(LiveHost, String
     let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<String, String>>();
     let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
     let thread = std::thread::Builder::new()
-        .name("drum-synth-output".into())
+        .name("bromos-output".into())
         .spawn(move || {
             match OutputHost::start(
                 engine,
@@ -337,7 +337,7 @@ impl DrumSynth {
         let stop = Arc::new(AtomicBool::new(false));
         let s2 = stop.clone();
         let thread = std::thread::Builder::new()
-            .name("drum-synth-preview".into())
+            .name("bromos-preview".into())
             .spawn(move || {
                 let mut buf = vec![0.0f32; BLOCK * 2];
                 let block = Duration::from_secs_f64(BLOCK as f64 / sr);

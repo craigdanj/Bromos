@@ -1,6 +1,6 @@
-//! Drum Synth sound lab — the shrug skin.
+//! Bromos sound lab — the shrug skin.
 //!
-//! The same engine, kits and sequencer as the crug sound lab (`drum_synth::lab`), drawn
+//! The same engine, kits and sequencer as the crug sound lab (`bromos::lab`), drawn
 //! with the shrug (`egui_audio`) widgets and its full colour language:
 //!
 //! * every voice owns a colour, used by its pad, its row in the pattern grid, its step
@@ -11,17 +11,17 @@
 //! * teal marks what is active (playhead, selection), coral what is loud or stops.
 //!
 //! ```text
-//! drum-synth-shrug [--kit ID] [--voice KEY] [--device N] [--no-audio] [--play] [--size 1520x960]
+//! bromos-shrug [--kit ID] [--voice KEY] [--device N] [--no-audio] [--play] [--size 1520x960]
 //! ```
 
-use drum_synth::effects::EFFECT_PARAMS;
-use drum_synth::lab::groups::{
+use bromos::effects::EFFECT_PARAMS;
+use bromos::lab::groups::{
     self, effect_format, shows, split, visible, Group, EFFECT_LABELS, GROUPS, GUIRO_NOTE, RES1_NOTE,
 };
-use drum_synth::lab::{Core, Shared, LEVELS, STEPS};
-use drum_synth::params::spec;
-use drum_synth::synth::{Output, SynthOptions};
-use drum_synth::{
+use bromos::lab::{Core, Shared, LEVELS, STEPS};
+use bromos::params::spec;
+use bromos::synth::{Output, SynthOptions};
+use bromos::{
     kits, render_params, wav, BodyModel, BodyWaveform, DrumSynth, EffectSettings, Params,
     RenderOptions, TransientType, Voice,
 };
@@ -178,13 +178,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(o.size)
             .with_min_inner_size([1280.0, 780.0])
-            .with_title("Drum Synth"),
+            .with_title("Bromos"),
         ..Default::default()
     };
     eframe::run_native(
-        "Drum Synth (shrug)",
+        "Bromos (shrug)",
         options,
         Box::new(|cc| {
+            install_fonts(&cc.egui_ctx);
             Skin::skeuomorphic().install_with_visuals(&cc.egui_ctx);
             Ok(Box::new(app))
         }),
@@ -198,23 +199,60 @@ fn note(ui: &mut Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(text).size(10.5).color(sk.text_dim)).wrap());
 }
 
-/// "DRUM SYNTH" with each letter in the next accent.
+/// The wordmark's font family (Michroma, SIL OFL 1.1 — see `assets/Michroma-OFL.txt`).
+const LOGO_FONT: &str = "bromos-logo";
+
+/// Register the wordmark font alongside egui's defaults.
+fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        LOGO_FONT.into(),
+        std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+            "../assets/Michroma-Regular.ttf"
+        ))),
+    );
+    fonts.families.insert(
+        egui::FontFamily::Name(LOGO_FONT.into()),
+        vec![LOGO_FONT.into()],
+    );
+    ctx.set_fonts(fonts);
+}
+
+/// "BROMOS" in Michroma, shaded letter by letter across the violet → magenta gradient
+/// that the pitch-bend knobs use, with the skin's soft glow.
 fn wordmark(ui: &mut Ui) {
     let sk = Skin::of(ui);
-    ui.spacing_mut().item_spacing.x = 0.0;
-    let mut i = 0;
-    for ch in "DRUM SYNTH".chars() {
-        let col = if ch == ' ' {
-            sk.text
-        } else {
-            sk.accent(Accent::ALL[i % 5]).solid
-        };
-        if ch != ' ' {
-            i += 1;
-        }
-        ui.label(RichText::new(ch.to_string()).size(26.0).strong().color(col));
+    let violet = sk.accent(Accent::Violet);
+    let font = FontId::new(24.0, egui::FontFamily::Name(LOGO_FONT.into()));
+    let text = "BROMOS";
+    let tracking = 3.0;
+    let widths: Vec<f32> = text
+        .chars()
+        .map(|c| {
+            ui.painter()
+                .layout_no_wrap(c.to_string(), font.clone(), Color32::WHITE)
+                .size()
+                .x
+        })
+        .collect();
+    let width = widths.iter().sum::<f32>() + tracking * (widths.len() - 1) as f32;
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 34.0), Sense::hover());
+    let p = ui.painter();
+    let mut x = rect.left();
+    let n = widths.len() as f32 - 1.0;
+    for (i, (c, w)) in text.chars().zip(&widths).enumerate() {
+        // Start a little into the gradient so the first letter isn't too dark.
+        let col = mix(violet.lo, violet.hi, 0.2 + 0.8 * i as f32 / n);
+        sk.glow_text(
+            p,
+            pos2(x, rect.center().y),
+            Align2::LEFT_CENTER,
+            &c.to_string(),
+            font.clone(),
+            col,
+        );
+        x += w + tracking;
     }
-    ui.spacing_mut().item_spacing.x = 8.0;
 }
 
 /// Eight one-pad grids in two rows of four, each in its voice's colour. Returns the pad
@@ -899,7 +937,7 @@ impl App {
     fn export_wav(&mut self, core: &mut Core) {
         let voice = self.selected;
         let name = format!(
-            "drum-synth-{}-{}-v{}.wav",
+            "bromos-{}-{}-v{}.wav",
             core.kit_id,
             voice.key(),
             self.strength.round()
@@ -973,7 +1011,7 @@ impl App {
                 .map_err(|e| e.to_string())?
                 .unwrap_or(self.selected);
             let params: Params = serde_json::from_value(doc["params"].clone())
-                .map_err(|e| format!("not a Drum Synth preset ({e})"))?;
+                .map_err(|e| format!("not a Bromos preset ({e})"))?;
             params.validate().map_err(|e| e.to_string())?;
             *core.params_mut(voice) = params;
             Ok(voice)

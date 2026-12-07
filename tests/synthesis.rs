@@ -1,6 +1,6 @@
 //! Behaviour from the JS suite: validation, merging, velocity, determinism and WAV encoding.
 
-use drum_synth::*;
+use bromos::*;
 
 fn r(voice: Voice, p: &Patch) -> Vec<f32> {
     render(voice, p, RenderOptions::default()).unwrap().samples
