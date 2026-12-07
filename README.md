@@ -1,15 +1,15 @@
-# Drum Synth (native)
+# Bromos
 
 A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): deterministic percussion synthesis with a desktop sound lab. Audio runs on **Soniclaw** and the interface is built with **crug**.
 
 ![The sound lab](docs/sound-lab.png)
 
-Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `drum-synth samples` writes WAVs byte-identical to `npm run samples`.
+Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `bromos samples` writes WAVs byte-identical to `npm run samples`.
 
 ## What's included
 
 - **73 parameters per voice** across eight slots (kick, snare, clap, closed hat, open hat, tom, rim, cowbell): pitch sweep and bend, body oscillator shapes, FM, five body resonances, the modal hand-percussion body, noise and metallic layers with filter sweeps, clap bursts, transients, velocity response and drive.
-- **15 sound packs**: the 13 sound-lab kits (Middle Eastern, Latin, West African, Indian I and II, Drum Synth, 808-inspired, Electro / FM, Minimal, Industrial, Deep / Dub, Retro Arcade, Soft / Dusty), plus the library-only `original` and `808`. The world-percussion packs come with instrument names and their audition grooves.
+- **15 sound packs**: the 13 sound-lab kits (Middle Eastern, Latin, West African, Indian I and II, Bromos, 808-inspired, Electro / FM, Minimal, Industrial, Deep / Dub, Retro Arcade, Soft / Dusty), plus the library-only `original` and `808`. The world-percussion packs come with instrument names and their audition grooves.
 - **Playback** with sample-accurate scheduling, a 32-voice limit, hi-hat choking, equal-power panning, and shared delay and convolution-reverb sends.
 
 ## Run it
@@ -18,10 +18,10 @@ Clone this repository next to `Soniclaw`, `crug` and `shrug`, as in `~/projects`
 
 ```sh
 cargo run --release                         # open the sound lab
-cargo run --release -- --kit latin          # start on a kit (ids: `drum-synth kits`)
+cargo run --release -- --kit latin          # start on a kit (ids: `bromos kits`)
 cargo run --release -- --voice openHat --play
 cargo run --release -- --no-audio           # no output device: the engine runs silently
-cargo run --release -- --device 2           # pick an output (`drum-synth devices`)
+cargo run --release -- --device 2           # pick an output (`bromos devices`)
 ```
 
 ### The sound lab
@@ -44,6 +44,7 @@ The sound lab is the JS demo as a native window.
 
 - **Every voice has a colour.** Kick coral, snare amber, clap violet, closed hat teal and open hat blue, then the cycle repeats. A voice's colour appears on its pad, its row in the pattern grid, its step editor, the LCD, the hit-strength knob and the waveform.
 - **Parameter groups are coloured by role**, using shrug's colour language: amber for tone and body values, violet for modulation (FM, bends, velocity response, clap structure), blue for noise and filters, teal for resonances and sends, and coral for impact and drive. Teal also marks what is active (the playhead and the selected voice).
+- **The wordmark** is set in [Michroma](https://github.com/googlefonts/Michroma-font) (SIL OFL 1.1, bundled in `shrug-ui/assets/`), with each letter shaded across the violet-to-magenta gradient of the pitch-bend knobs.
 - **The delay is blue and the reverb violet**, and each world-groove button lights in its own colour while its kit is active.
 
 It adds a few things the crug skin doesn't have:
@@ -54,27 +55,27 @@ It adds a few things the crug skin doesn't have:
 - **Preset loading.** The preset bar loads presets as well as saving them.
 
 ```sh
-cargo run --release -p drum-synth-shrug                 # same options as the crug app
-cargo run --release -p drum-synth-shrug -- --kit latin --play
+cargo run --release -p bromos-shrug                 # same options as the crug app
+cargo run --release -p bromos-shrug -- --kit latin --play
 ```
 
-shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Soniclaw` and `crug`. Both skins share `drum_synth::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
+shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Soniclaw` and `crug`. Both skins share `bromos::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
 
 ## Command line
 
 ```sh
-drum-synth render snare -o snare.wav                       # default preset, 44.1 kHz
-drum-synth render tom --kit electro-fm --velocity 0.65 --sample-rate 48000 \
+bromos render snare -o snare.wav                       # default preset, 44.1 kHz
+bromos render tom --kit electro-fm --velocity 0.65 --sample-rate 48000 \
     --set fmDepth=1 --set fmRatio=1.4 --set transientType=tonal
-drum-synth samples samples/                                # every kit, same layout as `npm run samples`
-drum-synth kits                                            # kit ids, slots and instrument names
-drum-synth devices
+bromos samples samples/                                # every kit, same layout as `npm run samples`
+bromos kits                                            # kit ids, slots and instrument names
+bromos devices
 ```
 
 ## Library
 
 ```rust
-use drum_synth::*;
+use bromos::*;
 
 // Offline, like render() / encodeWav() in Node.
 let audio = render(Voice::Snare, &Patch::new().with("decay", 0.32).with("noise", 0.85).with("seed", 123.0),
@@ -136,7 +137,7 @@ node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and te
 - `src/synth.rs`: `DrumSynth`, the live, preview and offline hosts.
 - `src/lab/`: the sound-lab state and lookahead sequencer (scheduling 100 ms ahead every 25 ms), plus the parameter groups. Both skins share it.
 - `src/ui/`: the crug sound lab.
-- `shrug-ui/`: the shrug sound lab (`drum-synth-shrug`).
+- `shrug-ui/`: the shrug sound lab (`bromos-shrug`).
 
 ## License
 

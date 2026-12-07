@@ -2,8 +2,8 @@
 //! hi-hat choking, effect sends and caching (ported from the JS playback, choke and
 //! effects tests).
 
-use drum_synth::synth::{OfflineEngine, Output};
-use drum_synth::*;
+use bromos::synth::{OfflineEngine, Output};
+use bromos::*;
 
 const SR: u32 = 48_000;
 

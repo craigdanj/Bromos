@@ -276,7 +276,7 @@ impl Shared {
         let stop = Arc::new(AtomicBool::new(false));
         let (c, s) = (core.clone(), stop.clone());
         let thread = std::thread::Builder::new()
-            .name("drum-synth-sequencer".into())
+            .name("bromos-sequencer".into())
             .spawn(move || {
                 while !s.load(Ordering::Relaxed) {
                     if let Ok(mut core) = c.lock() {
