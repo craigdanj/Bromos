@@ -14,7 +14,7 @@ Every sound is synthesized from oscillators, filtered seeded noise and envelopes
 
 ## Run it
 
-Clone this repository next to `Soniclaw` and `crug`, as in `~/projects`:
+Clone this repository next to `Soniclaw`, `crug` and `shrug`, as in `~/projects`:
 
 ```sh
 cargo run --release                         # open the sound lab
@@ -35,6 +35,30 @@ The sound lab is the JS demo as a native window.
 - **Voice.** Set the hit strength and see the hit's dry waveform. *Play sound* plays it, *Export dry WAV* saves it as a one-shot, and *Save preset* writes its parameters and the effect settings as JSON. Below that are the parameter groups that act on this voice, with the demo's explanations. Hover a knob for its full description, and double-click it to reset it to the kit's value.
 
 ![808-inspired kit, open hat selected, groove playing](docs/classic-kit.png)
+
+## The shrug skin
+
+![The shrug skin: 808-inspired kit, open hat selected, groove playing](docs/shrug-skin.png)
+
+`shrug-ui/` is a second sound lab with the same engine, kits, sequencer and controls, drawn with the shrug (`egui_audio`) widgets. It uses shrug's whole palette rather than one accent colour:
+
+- **Every voice has a colour.** Kick coral, snare amber, clap violet, closed hat teal and open hat blue, then the cycle repeats. A voice's colour appears on its pad, its row in the pattern grid, its step editor, the LCD, the hit-strength knob and the waveform.
+- **Parameter groups are coloured by role**, using shrug's colour language: amber for tone and body values, violet for modulation (FM, bends, velocity response, clap structure), blue for noise and filters, teal for resonances and sends, and coral for impact and drive. Teal also marks what is active (the playhead and the selected voice).
+- **The delay is blue and the reverb violet**, and each world-groove button lights in its own colour while its kit is active.
+
+It adds a few things the crug skin doesn't have:
+
+- **A step editor for the selected voice.** It is shrug's step sequencer, and its velocity lane sets each step's intensity.
+- **Animated pads.** Pads flash in their colour as the groove plays.
+- **Audition sweep.** A playhead sweeps the waveform when you audition a sound.
+- **Preset loading.** The preset bar loads presets as well as saving them.
+
+```sh
+cargo run --release -p drum-synth-shrug                 # same options as the crug app
+cargo run --release -p drum-synth-shrug -- --kit latin --play
+```
+
+shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Soniclaw` and `crug`. Both skins share `drum_synth::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
 
 ## Command line
 
@@ -110,7 +134,9 @@ node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and te
 - `src/effects.rs`: the delay and reverb buses.
 - `src/engine.rs`: the audio-thread processor.
 - `src/synth.rs`: `DrumSynth`, the live, preview and offline hosts.
-- `src/ui/`: the crug sound lab (`core.rs` holds the lookahead sequencer, scheduling 100 ms ahead every 25 ms).
+- `src/lab/`: the sound-lab state and lookahead sequencer (scheduling 100 ms ahead every 25 ms), plus the parameter groups. Both skins share it.
+- `src/ui/`: the crug sound lab.
+- `shrug-ui/`: the shrug sound lab (`drum-synth-shrug`).
 
 ## License
 
