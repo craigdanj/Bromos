@@ -217,6 +217,38 @@ fn wordmark(ui: &mut Ui) {
     ui.spacing_mut().item_spacing.x = 8.0;
 }
 
+/// Eight one-pad grids in two rows of four, each in its voice's colour. Returns the pad
+/// pressed this frame.
+fn pad_rows(ui: &mut Ui, pads: &mut [Pad]) -> Option<usize> {
+    let gap = 10.0;
+    let w = (ui.available_width() - gap * 3.0) / 4.0;
+    let mut hit = None;
+    for row in 0..2 {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for c in 0..4 {
+                let i = row * 4 + c;
+                ui.allocate_ui_with_layout(vec2(w, 66.0), Layout::top_down(Align::Min), |ui| {
+                    ui.set_width(w);
+                    // PadGrid keys each pad by `ui.id()` and its index in the grid, which is 0
+                    // for all eight one-pad grids: give each its own id scope.
+                    ui.push_id(("pad-slot", i), |ui| {
+                        if PadGrid::new(&mut pads[i..i + 1], 1)
+                            .pad_height(62.0)
+                            .accent(VOICE_ACCENTS[i])
+                            .show(ui)
+                            .is_some()
+                        {
+                            hit = Some(i);
+                        }
+                    });
+                });
+            }
+        });
+    }
+    hit
+}
+
 /// Knob captions shortened to fit under a knob (the full label is the tooltip).
 fn short(caption: &str) -> &str {
     match caption {
@@ -455,32 +487,7 @@ impl App {
             pad.latched = core.pattern[i].iter().any(|&x| x > 0.0);
         }
         Panel::module().title("PADS").fill_width().show(ui, |ui| {
-            let gap = 10.0;
-            let w = (ui.available_width() - gap * 3.0) / 4.0;
-            let mut hit = None;
-            for row in 0..2 {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = gap;
-                    for c in 0..4 {
-                        let i = row * 4 + c;
-                        ui.allocate_ui_with_layout(
-                            vec2(w, 66.0),
-                            Layout::top_down(Align::Min),
-                            |ui| {
-                                ui.set_width(w);
-                                if PadGrid::new(&mut self.pads[i..i + 1], 1)
-                                    .pad_height(62.0)
-                                    .accent(VOICE_ACCENTS[i])
-                                    .show(ui)
-                                    .is_some()
-                                {
-                                    hit = Some(i);
-                                }
-                            },
-                        );
-                    }
-                });
-            }
+            let hit = pad_rows(ui, &mut self.pads);
             if let Some(i) = hit {
                 self.hit(core, Voice::ALL[i]);
             }
@@ -488,6 +495,7 @@ impl App {
     }
 
     /// The 8 × 16 pattern: each row in its voice's colour, brightness by intensity.
+    #[allow(clippy::needless_range_loop)]
     fn pattern(&mut self, ui: &mut Ui, core: &mut Core) {
         let kit = core.kit();
         Panel::module().title("PATTERN").fill_width().show(ui, |ui| {
@@ -1211,6 +1219,60 @@ impl eframe::App for App {
                 let _ = std::fs::write(path, out);
                 std::process::exit(0);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Context, Event, Modifiers, PointerButton, RawInput};
+
+    fn frame(ctx: &Context, events: Vec<Event>, pads: &mut [Pad], hit: &mut Option<usize>) {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 400.0))),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                if let Some(i) = pad_rows(ui, pads) {
+                    *hit = Some(i);
+                }
+            });
+        });
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    /// Clicking the middle of each pad triggers that pad, and only that pad.
+    #[test]
+    fn every_pad_responds_to_a_click() {
+        let ctx = Context::default();
+        let mut pads: Vec<Pad> = (0..8).map(|i| Pad::new(format!("p{i}"))).collect();
+        let mut none = None;
+        frame(&ctx, vec![], &mut pads, &mut none);
+        // Central panel margin 8; width 784 → four pads of (784 - 30) / 4.
+        let w = (800.0 - 16.0 - 30.0) / 4.0;
+        for i in 0..8 {
+            let (row, col) = (i / 4, i % 4);
+            let pos = pos2(
+                8.0 + col as f32 * (w + 10.0) + w / 2.0,
+                8.0 + row as f32 * 69.0 + 31.0,
+            );
+            let mut hit = None;
+            frame(&ctx, vec![Event::PointerMoved(pos)], &mut pads, &mut hit);
+            frame(&ctx, vec![button(pos, true)], &mut pads, &mut hit);
+            frame(&ctx, vec![button(pos, false)], &mut pads, &mut hit);
+            frame(&ctx, vec![], &mut pads, &mut hit);
+            assert_eq!(hit, Some(i), "clicking pad {i}");
         }
     }
 }
