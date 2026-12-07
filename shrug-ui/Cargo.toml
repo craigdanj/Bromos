@@ -1,0 +1,19 @@
+[package]
+name = "drum-synth-shrug"
+version = "1.4.0"
+edition = "2021"
+description = "Drum Synth sound lab, alternative skin built with the shrug (egui_audio) widget library"
+license = "MIT"
+
+[[bin]]
+name = "drum-synth-shrug"
+path = "src/main.rs"
+
+[dependencies]
+# The engine, kits and sequencer, without the crug interface.
+drum-synth = { path = "..", default-features = false }
+egui_audio = { path = "../../shrug" }
+egui = "0.32"
+eframe = { version = "0.32", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+serde_json = "1"

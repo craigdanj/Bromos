@@ -4,12 +4,12 @@
 //! hit strength, its waveform, audition / export, and every parameter group that acts
 //! on it.
 
-mod core;
 mod voice;
 
-use self::core::{Core, Shared, LEVELS, STEPS};
 use crate::effects::EFFECT_PARAMS;
 use crate::kits;
+use crate::lab::groups::{effect_format, EFFECT_LABELS};
+use crate::lab::{Core, Shared, STEPS};
 use crate::render::{render_params, RenderOptions};
 use crate::synth::{Output, SynthOptions};
 use crate::{wav, DrumSynth, Params, Voice};
@@ -329,27 +329,20 @@ impl App {
                     if new == was {
                         continue;
                     }
-                    let stored = core.pattern[v][s];
-                    core.pattern[v][s] = if r.clicked() {
-                        if core.use_intensity {
-                            // off → soft · → normal •• → accent ! → off
-                            let i = LEVELS.iter().position(|l| (*l - stored).abs() < 1e-9).unwrap_or(0);
-                            LEVELS[(i + 1) % LEVELS.len()]
-                        } else if stored > 0.0 {
-                            0.0
-                        } else {
-                            1.0
-                        }
+                    if r.clicked() {
+                        core.click_step(v, s);
                     } else if new <= 0.0 {
-                        0.0
+                        core.pattern[v][s] = 0.0;
                     } else if !core.use_intensity {
-                        if was > 0.0 { stored } else { 1.0 }
+                        if was <= 0.0 {
+                            core.pattern[v][s] = 1.0;
+                        }
                     } else if was > 0.0 {
                         // Scrolling: snap to the nearest intensity.
-                        *LEVELS[1..].iter().min_by(|a, b| ((**a - new as f64).abs()).total_cmp(&(**b - new as f64).abs())).unwrap()
+                        core.set_strength(v, s, new as f64);
                     } else {
-                        0.65
-                    };
+                        core.pattern[v][s] = 0.65;
+                    }
                 }
             }
             voice::note(
@@ -392,16 +385,7 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let enabled = was_enabled != toggled.get();
-                let labels = [
-                    "Delay time (space between repeats)",
-                    "Feedback (number of repeats)",
-                    "Delay tone (repeat brightness)",
-                    "Delay return (echo level)",
-                    "Reverb length (tail duration)",
-                    "Pre-delay (gap before the room)",
-                    "Reverb tone (tail brightness)",
-                    "Reverb return (room level)",
-                ];
+                let labels = EFFECT_LABELS;
                 let mut changed = false;
                 let mut decay_released = false;
                 ui.horizontal_wrapped(|ui| {
@@ -656,15 +640,6 @@ impl App {
         if space {
             core.toggle();
         }
-    }
-}
-
-fn effect_format(key: &str, v: f64) -> String {
-    match key {
-        "delayTime" | "reverbPreDelay" => format!("{} ms", (v * 1000.0).round()),
-        "reverbDecay" => format!("{v:.1} s"),
-        k if k.ends_with("Tone") => format!("{} Hz", v.round()),
-        _ => format!("{}%", (v * 100.0).round()),
     }
 }
 

@@ -1,6 +1,8 @@
-//! Sound-lab state shared by the window and the sequencer thread: the player, the
+//! Sound-lab state shared by the window (either skin) and the sequencer thread: the player, the
 //! per-kit voice edits, the pattern and the lookahead scheduler (the demo's
 //! `schedule()`: every 25 ms, queue hits up to 100 ms ahead on the audio clock).
+
+pub mod groups;
 
 use crate::kits::{self, Kit};
 use crate::{DrumSynth, EffectSettings, Params, Voice};
@@ -176,6 +178,35 @@ impl Core {
             self.step = (self.step + 1) % STEPS;
             self.next_time += 60.0 / self.bpm / 4.0;
         }
+    }
+
+    /// A click on a pattern step: with intensity on, cycle off → soft → normal → accent →
+    /// off; otherwise toggle between off and 100 %.
+    pub fn click_step(&mut self, voice: usize, step: usize) {
+        let stored = self.pattern[voice][step];
+        self.pattern[voice][step] = if self.use_intensity {
+            let i = LEVELS
+                .iter()
+                .position(|l| (*l - stored).abs() < 1e-9)
+                .unwrap_or(0);
+            LEVELS[(i + 1) % LEVELS.len()]
+        } else if stored > 0.0 {
+            0.0
+        } else {
+            1.0
+        };
+    }
+
+    /// Set a step's strength, snapped to the nearest intensity (0 turns it off).
+    pub fn set_strength(&mut self, voice: usize, step: usize, v: f64) {
+        self.pattern[voice][step] = if v <= 0.0 {
+            0.0
+        } else {
+            *LEVELS[1..]
+                .iter()
+                .min_by(|a, b| (**a - v).abs().total_cmp(&(**b - v).abs()))
+                .unwrap()
+        };
     }
 
     /// Advance the playhead to the step now sounding.
