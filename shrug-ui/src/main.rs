@@ -380,31 +380,25 @@ impl App {
                     PushButton::toggle(&mut core.use_intensity, "Intensity").accent(Accent::Violet),
                 );
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let readout = format!("{:.0}%", self.master * 100.0);
                     let r = ui.add(
-                        MasterRing::new(&mut self.master, 0.0..=1.0)
-                            .size(92.0)
-                            .zones(vec![
-                                (-130.0, -40.0, Accent::Teal),
-                                (-30.0, 60.0, Accent::Amber),
-                                (70.0, 130.0, Accent::Coral),
-                            ]),
+                        Knob::new(&mut self.master, 0.0..=1.0)
+                            .size(52.0)
+                            .accent(Accent::Amber)
+                            .label("Master")
+                            .readout(readout)
+                            .default_value(0.7),
                     );
                     if r.changed() {
                         let _ = core.synth.set_volume(self.master as f64);
                     }
                     let peak = core.synth.take_peak();
                     self.level = peak.max(self.level * 0.86);
-                    ui.add(Meter::new(&[self.level, self.level * 0.97]).size(vec2(26.0, 84.0)));
-                    ui.vertical(|ui| {
-                        ui.add(
-                            Chip::new("Master", format!("{:.0}%", self.master * 100.0))
-                                .accent(Accent::Amber),
-                        );
-                        ui.add(
-                            Chip::new("Voices", core.synth.active_voices().to_string())
-                                .accent(Accent::Teal),
-                        );
-                    });
+                    ui.add(Meter::new(&[self.level, self.level * 0.97]).size(vec2(22.0, 72.0)));
+                    ui.add(
+                        Chip::new("Voices", core.synth.active_voices().to_string())
+                            .accent(Accent::Teal),
+                    );
                 });
             });
             ui.label(
