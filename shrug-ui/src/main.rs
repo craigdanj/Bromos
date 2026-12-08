@@ -178,6 +178,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(o.size)
             .with_min_inner_size([1280.0, 780.0])
+            .with_icon(std::sync::Arc::new(egui::IconData { rgba: bromos::icon::rgba(256), width: 256, height: 256 }))
             .with_title("Bromos"),
         ..Default::default()
     };

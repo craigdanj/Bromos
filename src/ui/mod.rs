@@ -101,6 +101,7 @@ pub fn run(o: Options) -> Result<(), Box<dyn std::error::Error>> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([WIDTH, HEIGHT])
             .with_min_inner_size([1240.0, 760.0])
+            .with_icon(std::sync::Arc::new(egui::IconData { rgba: crate::icon::rgba(256), width: 256, height: 256 }))
             .with_title("Bromos"),
         ..Default::default()
     };
