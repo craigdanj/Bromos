@@ -24,6 +24,16 @@ cargo run --release -- --no-audio           # no output device: the engine runs 
 cargo run --release -- --device 2           # pick an output (`bromos devices`)
 ```
 
+### A Mac app with the icon
+
+`cargo run` shows the Bromos icon in the Dock while it runs. For an app you can keep in the Dock, Launchpad or on the Desktop, build a bundle:
+
+```sh
+tools/bundle-macos.sh             # target/bundle/Bromos.app
+tools/bundle-macos.sh --shrug     # with the multicolour (shrug) skin
+tools/bundle-macos.sh --install   # also copy it to ~/Applications
+```
+
 ### The sound lab
 
 The sound lab is the JS demo as a native window.
