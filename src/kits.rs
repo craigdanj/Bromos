@@ -1,12 +1,15 @@
 //! Sound packs — the data of `kits.js`.
 //!
 //! `data/kits.json` is generated from the JS sources (`tools/export-kits.mjs`), so every
-//! hand-tuned value is carried over exactly. Each kit holds eight fully resolved voices.
+//! hand-tuned value is carried over exactly. The one exception is the Bromos kit
+//! (`original-refined`): `data/bromos-kit.json` retunes it here as an acoustic rock/pop kit,
+//! and regenerating `kits.json` leaves that file alone. Each kit holds eight fully resolved voices.
 //! The five world-percussion packs also carry instrument names, a 16-step audition
 //! groove and its tempo.
 
-use crate::params::{Params, Voice};
+use crate::params::{merge_params, Params, Patch, Voice};
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// A named instrument occupying one voice slot of a world-percussion pack.
@@ -57,10 +60,34 @@ struct Data {
     refinement_notes: Vec<String>,
 }
 
+/// `data/bromos-kit.json`: per-voice changes to the JS version of the Bromos kit.
+#[derive(Deserialize)]
+struct Retune {
+    description: String,
+    voices: HashMap<Voice, Patch>,
+}
+
+/// The `KITS` key of the Bromos kit.
+const BROMOS: &str = "original-refined";
+
 fn data() -> &'static Data {
     static DATA: OnceLock<Data> = OnceLock::new();
     DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("../data/kits.json")).expect("embedded kit data")
+        let mut data: Data =
+            serde_json::from_str(include_str!("../data/kits.json")).expect("embedded kit data");
+        let retune: Retune = serde_json::from_str(include_str!("../data/bromos-kit.json"))
+            .expect("embedded Bromos kit");
+        let kit = data
+            .kits
+            .iter_mut()
+            .find(|k| k.id == BROMOS)
+            .expect("Bromos kit");
+        kit.description = retune.description;
+        for (voice, patch) in &retune.voices {
+            let params = &mut kit.voices[voice.index()];
+            *params = merge_params(params, patch).expect("Bromos kit parameters");
+        }
+        data
     })
 }
 

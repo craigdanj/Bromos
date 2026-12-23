@@ -17,8 +17,12 @@ fn every_kit_voice_matches_the_js_renderer() {
     let g = golden();
     let renders = g["renders"].as_array().unwrap();
     assert_eq!(renders.len(), 15 * 8 * 2);
+    // The JS kit data itself: `kits::kit` retunes the Bromos kit.
+    let js: Value = serde_json::from_str(include_str!("../data/kits.json")).unwrap();
+    let js_kits: Vec<kits::Kit> = serde_json::from_value(js["kits"].clone()).unwrap();
     for r in renders {
-        let kit = kits::kit(r["kit"].as_str().unwrap()).unwrap();
+        let id = r["kit"].as_str().unwrap();
+        let kit = js_kits.iter().find(|k| k.id == id).unwrap();
         let voice = Voice::from_key(r["voice"].as_str().unwrap()).unwrap();
         let velocity = r["velocity"].as_f64().unwrap();
         let out = render_params(
@@ -119,4 +123,30 @@ fn kit_catalogue() {
         kits::kit("deep-dub").unwrap().label(Voice::ClosedHat),
         "Closed hat"
     );
+}
+
+/// Every kit but Bromos is the JS kit; Bromos is retuned as an acoustic kit that never clips.
+#[test]
+fn only_the_bromos_kit_is_retuned() {
+    let js: Value = serde_json::from_str(include_str!("../data/kits.json")).unwrap();
+    let js_kits: Vec<kits::Kit> = serde_json::from_value(js["kits"].clone()).unwrap();
+    for (kit, js) in kits::all().iter().zip(&js_kits) {
+        assert_eq!(kit.id, js.id);
+        for v in Voice::ALL {
+            let same = kit.params(v) == js.params(v);
+            assert_eq!(same, kit.id != "original-refined", "{} {v}", kit.id);
+        }
+    }
+    let bromos = kits::kit("original-refined").unwrap();
+    for v in Voice::ALL {
+        for sample_rate in [44_100, 48_000] {
+            let options = RenderOptions {
+                sample_rate,
+                velocity: 1.0,
+            };
+            let out = render_params(v, bromos.params(v), options).unwrap();
+            let peak = out.samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+            assert!((0.2..0.99).contains(&peak), "{v} peaks at {peak}");
+        }
+    }
 }

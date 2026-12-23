@@ -2,14 +2,12 @@
 name = "bromos"
 version = "1.4.0"
 edition = "2021"
-description = "Bromos — deterministic percussion synthesis with a native desktop sound lab. Audio: Soniclaw. UI: crug."
+description = "Bromos — deterministic percussion synthesis with a native desktop sound lab. Audio: Ichos. UI: shrug."
 license = "MIT"
 default-run = "bromos"
 
-# Stand-alone project (not part of the Soniclaw or crug workspaces).
-# `shrug-ui/` is the alternative sound-lab skin built with shrug (egui_audio).
+# Stand-alone project (not part of the Ichos, shrug or crug workspaces).
 [workspace]
-members = ["shrug-ui"]
 
 [lib]
 name = "bromos"
@@ -20,17 +18,23 @@ name = "bromos"
 path = "src/main.rs"
 
 [features]
-default = ["gui"]
-# The crug desktop interface.
-gui = ["dep:crug", "dep:egui", "dep:eframe", "dep:rfd"]
+default = ["gui", "crug-skin"]
+# The sound lab window, in the shrug (egui_audio) skin.
+gui = ["dep:egui_audio", "dep:egui", "dep:eframe", "dep:rfd"]
+# The alternative crug skin (`--skin crug`). crug is on a newer egui than shrug.
+crug-skin = ["gui", "dep:crug", "dep:egui_crug", "dep:eframe_crug"]
 
 [dependencies]
-soniclaw = { path = "../Soniclaw/crates/soniclaw", features = ["native"] }
+# audio-thread-guard reports allocations on the audio thread in debug builds.
+ichos = { path = "../Ichos/crates/ichos", default-features = false, features = ["standalone", "audio-thread-guard"] }
+egui_audio = { path = "../shrug", optional = true }
+egui = { version = "0.32", optional = true }
+eframe = { version = "0.32", optional = true, default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 crug = { path = "../crug", optional = true }
-egui = { version = "0.38", optional = true }
-eframe = { version = "0.38", optional = true, default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui_crug = { package = "egui", version = "0.38", optional = true }
+eframe_crug = { package = "eframe", version = "0.38", optional = true, default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 rfd = { version = "0.18", optional = true, default-features = false, features = ["xdg-portal"] }
-rtrb = "=0.3.5"
+rtrb = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 

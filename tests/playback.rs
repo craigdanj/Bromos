@@ -1,4 +1,4 @@
-//! The Soniclaw playback engine, driven offline: scheduling, cancellation, polyphony,
+//! The Ichos playback engine, driven offline: scheduling, cancellation, polyphony,
 //! hi-hat choking, effect sends and caching (ported from the JS playback, choke and
 //! effects tests).
 
@@ -343,13 +343,42 @@ fn configure_merges_and_invalid_values_are_rejected() {
 
 #[test]
 fn reverb_impulse_is_deterministic_stereo_and_decays() {
-    let a = effects::reverb_impulse(48_000.0, 1.6);
-    assert_eq!(a, effects::reverb_impulse(48_000.0, 1.6));
-    assert_eq!(a.len(), 2 * (48_000.0f64 * 1.6).ceil() as usize);
-    let l: Vec<f32> = a.iter().step_by(2).copied().collect();
-    let r: Vec<f32> = a.iter().skip(1).step_by(2).copied().collect();
+    let [l, r] = effects::reverb_impulse(48_000.0, 1.6);
+    assert_eq!(
+        [l.clone(), r.clone()],
+        effects::reverb_impulse(48_000.0, 1.6)
+    );
+    assert_eq!(l.len(), (48_000.0f64 * 1.6).ceil() as usize);
+    assert_eq!(l.len(), r.len());
     assert_ne!(l, r);
     let n = l.len();
     assert!(energy(&l[..n / 4]) > 100.0 * energy(&l[n * 3 / 4..]));
     assert_eq!(*l.last().unwrap(), 0.0);
+}
+
+/// Debug builds only: Ichos's guard panics if the audio thread allocates or frees.
+#[cfg(debug_assertions)]
+#[test]
+fn the_audio_thread_never_allocates() {
+    use ichos::audio_thread::{set_mode, GuardMode};
+    set_mode(GuardMode::Panic);
+    let (mut s, mut e) = synth(dry());
+    let kit = kits::kit("original-refined").unwrap();
+    for round in 0..4 {
+        for v in Voice::ALL {
+            let mut p = kit.params(v).clone();
+            p.delay_send = 0.3;
+            s.trigger_params(v, &p, None, 1.0, 0.0).unwrap();
+        }
+        e.render(4_800);
+        // A new impulse, its crossfade, then a stop while everything rings.
+        s.set_effects(EffectSettings {
+            reverb_decay: 0.5 + round as f64 * 0.3,
+            ..Default::default()
+        })
+        .unwrap();
+        e.render(9_600);
+        s.stop_all().unwrap();
+        e.render(4_800);
+    }
 }

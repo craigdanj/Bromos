@@ -4,6 +4,7 @@
 use crate::lab::groups::{shows, split, visible, Group, GROUPS, GUIRO_NOTE, RES1_NOTE};
 use crate::params::{spec, BodyModel, BodyWaveform, Params, TransientType, Voice};
 use crug::prelude::*;
+use egui_crug as egui;
 use egui::{RichText, Ui};
 
 /// What changed in the editor this frame.

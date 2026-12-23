@@ -1,0 +1,107 @@
+{
+  "description": "A natural acoustic rock and pop kit: a damped kick with beater click, a ringing snare with wires, open toms, washy hats, cross-stick and cowbell in a small room.",
+  "voices": {
+    "kick": {
+      "frequency": 56, "bodyLevel": 0.72, "bodyDecay": 0.42, "attack": 0.001,
+      "pitchSweepSemitones": 7, "pitchDecay": 0.02, "pitchCurve": 1, "tone": 0.1, "fmDepth": 0,
+      "noiseLevel": 0.42, "noiseHighpass": 150, "noiseLowpass": 1100, "noiseResonance": 0,
+      "noiseDecay": 0.13, "noiseAttack": 0.001, "noiseFilterEnvAmount": 1,
+      "noiseFilterEnvDecay": 0.03, "transientType": "blend", "transientTone": 0.5,
+      "transientFrequency": 3000, "transientMix": 0.3, "transientLevel": 0.5,
+      "transientDecay": 0.016, "velocityToBrightness": 0.45, "velocityToTransient": 0.7,
+      "volume": 0.8, "seed": 1101, "reverbSend": 0.04, "resonance1Ratio": 1.59,
+      "resonance1Level": 0.3, "resonance1Decay": 0.15, "resonance2Ratio": 2.14,
+      "resonance2Level": 0.32, "resonance2Decay": 0.14, "resonance3Ratio": 2.8,
+      "resonance3Level": 0.36, "resonance3Decay": 0.12, "resonance4Ratio": 3.5,
+      "resonance4Level": 0.2, "resonance4Decay": 0.1, "resonance5Ratio": 4.6,
+      "resonance5Level": 0.12, "resonance5Decay": 0.08
+    },
+    "snare": {
+      "frequency": 196, "bodyLevel": 0.42, "bodyDecay": 0.19, "attack": 0.0005,
+      "pitchSweepSemitones": 1.5, "pitchDecay": 0.02, "pitchCurve": 1, "fmDepth": 0,
+      "noiseLevel": 0.85, "noiseHighpass": 600, "noiseLowpass": 2300, "noiseResonance": 0,
+      "noiseDecay": 0.34, "noiseAttack": 0.001, "noiseFilterEnvAmount": 1,
+      "noiseFilterEnvDecay": 0.08, "transientType": "blend", "transientTone": 0.6,
+      "transientFrequency": 1150, "transientMix": 0.3, "transientLevel": 0.45,
+      "transientDecay": 0.012, "velocityToBrightness": 0.45, "velocityToTransient": 0.6,
+      "volume": 0.84, "seed": 2203, "reverbSend": 0.16, "resonance1Ratio": 1.61,
+      "resonance1Level": 0.34, "resonance1Decay": 0.16, "resonance2Ratio": 2.31,
+      "resonance2Level": 0.42, "resonance2Decay": 0.17, "resonance3Ratio": 2.55,
+      "resonance3Level": 0.36, "resonance3Decay": 0.14, "resonance4Ratio": 3.09,
+      "resonance4Level": 0.3, "resonance4Decay": 0.14, "resonance5Ratio": 3.95,
+      "resonance5Level": 0.34, "resonance5Decay": 0.13
+    },
+    "clap": {
+      "bodyLevel": 0, "noiseLevel": 0.95, "noiseHighpass": 700, "noiseLowpass": 1700,
+      "noiseResonance": 0.12, "noiseAttack": 0.0008, "noiseDecay": 0.16, "burstCount": 5,
+      "burstSpacing": 0.007, "burstDecay": 0.026, "burstVariation": 0.9, "tailLevel": 0.22,
+      "tailDecay": 0.17, "noiseFilterEnvAmount": 0.8, "noiseFilterEnvDecay": 0.06,
+      "transientType": "noise", "transientTone": 0.6, "transientLevel": 0.18,
+      "transientDecay": 0.006, "velocityToBrightness": 0.4, "velocityToTransient": 0.5, "volume": 1,
+      "seed": 3307, "reverbSend": 0.2, "drive": 0.6
+    },
+    "closedHat": {
+      "frequency": 1290, "bodyLevel": 0.4, "metalMix": 0.3, "metalDetune": 70, "metalDamping": 0.35,
+      "metalHighpass": 4500, "metalLowpass": 13000, "bodyDecay": 0.17, "attack": 0.0005,
+      "metalFilterEnvAmount": 0.4, "metalFilterEnvDecay": 0.06, "noiseLevel": 0.55,
+      "noiseHighpass": 6500, "noiseLowpass": 13500, "noiseResonance": 0, "noiseDecay": 0.22,
+      "noiseAttack": 0.0005, "noiseFilterEnvAmount": 0.4, "noiseFilterEnvDecay": 0.06,
+      "transientType": "noise", "transientTone": 0.9, "transientLevel": 0.12,
+      "transientDecay": 0.006, "velocityToBrightness": 0.4, "velocityToTransient": 0.55,
+      "volume": 0.56, "seed": 4409, "reverbSend": 0.05
+    },
+    "openHat": {
+      "frequency": 1290, "bodyLevel": 0.4, "metalMix": 0.36, "metalDetune": 70, "metalDamping": 0.25,
+      "metalHighpass": 2800, "metalLowpass": 11500, "bodyDecay": 1.05, "attack": 0.0005,
+      "metalFilterEnvAmount": 0.4, "metalFilterEnvDecay": 0.3, "noiseLevel": 0.5,
+      "noiseHighpass": 4500, "noiseLowpass": 11500, "noiseResonance": 0, "noiseDecay": 1.35,
+      "noiseAttack": 0.001, "noiseFilterEnvAmount": 0.5, "noiseFilterEnvDecay": 0.3,
+      "transientType": "noise", "transientTone": 0.9, "transientLevel": 0.12,
+      "transientDecay": 0.007, "velocityToBrightness": 0.4, "velocityToTransient": 0.45,
+      "volume": 0.52, "seed": 5501, "reverbSend": 0.07
+    },
+    "tom": {
+      "bodyModel": "modal", "strikePosition": 0.6, "damping": 0, "frequency": 104, "bodyLevel": 0.9,
+      "bodyDecay": 1.15, "attack": 0.001, "pitchSweepSemitones": 2.2, "pitchDecay": 0.045,
+      "pitchCurve": 1, "fmDepth": 0, "noiseLevel": 0.4, "noiseHighpass": 250, "noiseLowpass": 1500,
+      "noiseResonance": 0, "noiseDecay": 0.14, "noiseAttack": 0.0008, "noiseFilterEnvAmount": 0.8,
+      "noiseFilterEnvDecay": 0.04, "transientType": "blend", "transientTone": 0.5,
+      "transientFrequency": 1300, "transientMix": 0.35, "transientLevel": 0.36,
+      "transientDecay": 0.012, "velocityToBrightness": 0.45, "velocityToTransient": 0.6,
+      "volume": 0.76, "seed": 6607, "reverbSend": 0.16, "resonance1Ratio": 1.59,
+      "resonance1Level": 0.62, "resonance1Decay": 0.3, "resonance2Ratio": 2.06,
+      "resonance2Level": 0.6, "resonance2Decay": 0.26, "resonance3Ratio": 2.65,
+      "resonance3Level": 0.5, "resonance3Decay": 0.2, "resonance4Ratio": 3.16,
+      "resonance4Level": 0.4, "resonance4Decay": 0.17, "resonance5Ratio": 3.95,
+      "resonance5Level": 0.34, "resonance5Decay": 0.15
+    },
+    "rim": {
+      "bodyModel": "modal", "strikePosition": 1, "damping": 0, "frequency": 680, "bodyLevel": 0.75,
+      "bodyDecay": 0.15, "attack": 0.0005, "pitchSweepSemitones": 0, "fmDepth": 0, "noiseLevel": 0.5,
+      "noiseHighpass": 1400, "noiseLowpass": 3200, "noiseResonance": 0, "noiseDecay": 0.14,
+      "noiseAttack": 0.0005, "noiseFilterEnvAmount": 0.5, "noiseFilterEnvDecay": 0.04,
+      "transientType": "blend", "transientTone": 0.65, "transientFrequency": 2300,
+      "transientMix": 0.45, "transientLevel": 0.45, "transientDecay": 0.007,
+      "velocityToBrightness": 0.35, "velocityToTransient": 0.6, "volume": 0.7, "seed": 7703,
+      "reverbSend": 0.12, "resonance1Ratio": 0.5, "resonance1Level": 0.3, "resonance1Decay": 0.1,
+      "resonance2Ratio": 1.37, "resonance2Level": 0.32, "resonance2Decay": 0.14,
+      "resonance3Ratio": 1.55, "resonance3Level": 0.6, "resonance3Decay": 0.15,
+      "resonance4Ratio": 1.78, "resonance4Level": 0.36, "resonance4Decay": 0.12,
+      "resonance5Ratio": 2.34, "resonance5Level": 0.36, "resonance5Decay": 0.09
+    },
+    "cowbell": {
+      "bodyModel": "modal", "strikePosition": 0.5, "damping": 0, "frequency": 540, "bodyLevel": 0.72,
+      "bodyDecay": 0.36, "attack": 0.0005, "pitchSweepSemitones": 0, "fmDepth": 0, "noiseLevel": 0.2,
+      "noiseHighpass": 2800, "noiseLowpass": 5000, "noiseResonance": 0, "noiseDecay": 0.1,
+      "noiseAttack": 0.0005, "noiseFilterEnvAmount": 0, "noiseFilterEnvDecay": 0.06,
+      "transientType": "blend", "transientTone": 0.7, "transientFrequency": 5200,
+      "transientMix": 0.5, "transientLevel": 0.32, "transientDecay": 0.012,
+      "velocityToBrightness": 0.3, "velocityToTransient": 0.55, "volume": 0.6, "seed": 8807,
+      "reverbSend": 0.1, "resonance1Ratio": 0.87, "resonance1Level": 0.42, "resonance1Decay": 0.3,
+      "resonance2Ratio": 2.01, "resonance2Level": 0.14, "resonance2Decay": 0.34,
+      "resonance3Ratio": 3.36, "resonance3Level": 0.24, "resonance3Decay": 0.22,
+      "resonance4Ratio": 4.8, "resonance4Level": 0.24, "resonance4Decay": 0.15,
+      "resonance5Ratio": 6.57, "resonance5Level": 0.36, "resonance5Decay": 0.13
+    }
+  }
+}

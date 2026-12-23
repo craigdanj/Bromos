@@ -1,20 +1,21 @@
 # Bromos
 
-A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): deterministic percussion synthesis with a desktop sound lab. Audio runs on **Soniclaw** and the interface is built with **crug**.
+A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): deterministic percussion synthesis with a desktop sound lab. Audio runs on **[Ichos](https://github.com/craigdanj/Ichos)** and the interface is built with **shrug** (`egui_audio`), with a second skin in **crug**.
 
-![The sound lab](docs/sound-lab.png)
+![The sound lab: 808-inspired kit, open hat selected, groove playing](docs/shrug-skin.png)
 
-Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `bromos samples` writes WAVs byte-identical to `npm run samples`.
+Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `bromos samples` writes WAVs byte-identical to `npm run samples`, apart from the Bromos kit, which is retuned here.
 
 ## What's included
 
 - **73 parameters per voice** across eight slots (kick, snare, clap, closed hat, open hat, tom, rim, cowbell): pitch sweep and bend, body oscillator shapes, FM, five body resonances, the modal hand-percussion body, noise and metallic layers with filter sweeps, clap bursts, transients, velocity response and drive.
 - **15 sound packs**: the 13 sound-lab kits (Middle Eastern, Latin, West African, Indian I and II, Bromos, 808-inspired, Electro / FM, Minimal, Industrial, Deep / Dub, Retro Arcade, Soft / Dusty), plus the library-only `original` and `808`. The world-percussion packs come with instrument names and their audition grooves.
+- **An acoustic Bromos kit.** The JS library's version is electronic; here it is retuned as a natural rock and pop kit, with drum-head modes, decays and spectra set against recordings of a real kit, and a little room reverb on every voice (*Dry kit* removes it). The changes are in `data/bromos-kit.json`.
 - **Playback** with sample-accurate scheduling, a 32-voice limit, hi-hat choking, equal-power panning, and shared delay and convolution-reverb sends.
 
 ## Run it
 
-Clone this repository next to `Soniclaw`, `crug` and `shrug`, as in `~/projects`:
+Clone this repository next to `Ichos`, `crug` and `shrug`, as in `~/projects`:
 
 ```sh
 cargo run --release                         # open the sound lab
@@ -22,6 +23,7 @@ cargo run --release -- --kit latin          # start on a kit (ids: `bromos kits`
 cargo run --release -- --voice openHat --play
 cargo run --release -- --no-audio           # no output device: the engine runs silently
 cargo run --release -- --device 2           # pick an output (`bromos devices`)
+cargo run --release -- --skin crug         # the crug skin instead of the default shrug one
 ```
 
 ### A Mac app with the icon
@@ -30,7 +32,6 @@ cargo run --release -- --device 2           # pick an output (`bromos devices`)
 
 ```sh
 tools/bundle-macos.sh             # target/bundle/Bromos.app
-tools/bundle-macos.sh --shrug     # with the multicolour (shrug) skin
 tools/bundle-macos.sh --install   # also copy it to ~/Applications
 ```
 
@@ -44,17 +45,13 @@ The sound lab is the JS demo as a native window.
 - **Delay & reverb.** Eight shared controls and a bypass switch. *Try space* sets an eighth-note delay at the current tempo and adds sends to the kit. *Dry kit* zeroes every send, and *Clear tails* silences both effects.
 - **Voice.** Set the hit strength and see the hit's dry waveform. *Play sound* plays it, *Export dry WAV* saves it as a one-shot, and *Save preset* writes its parameters and the effect settings as JSON. Below that are the parameter groups that act on this voice, with the demo's explanations. Hover a knob for its full description, and double-click it to reset it to the kit's value.
 
-![808-inspired kit, open hat selected, groove playing](docs/classic-kit.png)
-
 ## The shrug skin
 
-![The shrug skin: 808-inspired kit, open hat selected, groove playing](docs/shrug-skin.png)
-
-`shrug-ui/` is a second sound lab with the same engine, kits, sequencer and controls, drawn with the shrug (`egui_audio`) widgets. It uses shrug's whole palette rather than one accent colour:
+The default skin, drawn with the shrug (`egui_audio`) widgets. It has the same engine, kits, sequencer and controls as the crug skin, and uses shrug's whole palette rather than one accent colour:
 
 - **Every voice has a colour.** Kick coral, snare amber, clap violet, closed hat teal and open hat blue, then the cycle repeats. A voice's colour appears on its pad, its row in the pattern grid, its step editor, the LCD, the hit-strength knob and the waveform.
 - **Parameter groups are coloured by role**, using shrug's colour language: amber for tone and body values, violet for modulation (FM, bends, velocity response, clap structure), blue for noise and filters, teal for resonances and sends, and coral for impact and drive. Teal also marks what is active (the playhead and the selected voice).
-- **The wordmark** is set in [Michroma](https://github.com/googlefonts/Michroma-font) (SIL OFL 1.1, bundled in `shrug-ui/assets/`), with each letter shaded across the violet-to-magenta gradient of the pitch-bend knobs.
+- **The wordmark** is set in [Michroma](https://github.com/googlefonts/Michroma-font) (SIL OFL 1.1, bundled in `assets/`), with each letter shaded across the violet-to-magenta gradient of the pitch-bend knobs.
 - **The delay is blue and the reverb violet**, and each world-groove button lights in its own colour while its kit is active.
 
 It adds a few things the crug skin doesn't have:
@@ -64,12 +61,13 @@ It adds a few things the crug skin doesn't have:
 - **Audition sweep.** A playhead sweeps the waveform when you audition a sound.
 - **Preset loading.** The preset bar loads presets as well as saving them.
 
-```sh
-cargo run --release -p bromos-shrug                 # same options as the crug app
-cargo run --release -p bromos-shrug -- --kit latin --play
-```
+shrug is on egui 0.32 and crug on 0.38, so the program contains both versions. To leave crug out, build with `--no-default-features --features gui`. Both skins share `bromos::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
 
-shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Soniclaw` and `crug`. Both skins share `bromos::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
+## The crug skin
+
+The first skin, with one accent colour. Open it with `--skin crug`.
+
+![The crug skin: 808-inspired kit, open hat selected, groove playing](docs/classic-kit.png)
 
 ## Command line
 
@@ -121,10 +119,10 @@ Parameter names are the JS ones (`"pitchSweepSemitones"`), so JS patches and sav
 
 ## How playback works
 
-Hits are rendered on the calling thread and cached, up to 64 parameter combinations, as in the JS class. Each hit reaches the audio thread through a lock-free queue with a start frame on the sample clock. The audio thread runs a Soniclaw `AudioProcessor` that rebuilds the Web Audio graph for every hit: gain (velocity, choke ramp, 5 ms stop fade), then an equal-power panner, then the master. Each hit's delay and reverb sends tap off after the panner.
+Hits are rendered on the calling thread and cached, up to 64 parameter combinations, as in the JS class. Each hit reaches the audio thread through a lock-free queue with a start frame on the sample clock. The audio thread runs an Ichos `Plugin` in a standalone `Session`; it rebuilds the Web Audio graph for every hit: gain (velocity, choke ramp, 5 ms stop fade), then an equal-power panner, then the master. Each hit's delay and reverb sends tap off after the panner.
 
 - **Delay.** A filtered feedback delay. The lowpass sits inside the loop, at Q −3.0103 dB as in Web Audio.
-- **Reverb.** A pre-delay feeds Soniclaw's partitioned `StereoConvolution`, using the same seeded two-channel impulse and Web Audio's `normalize` scaling. The result goes through a lowpass to the return.
+- **Reverb.** A pre-delay feeds Ichos's partitioned zero-latency `Convolver`, one per channel, using the same seeded two-channel impulse and Web Audio's `normalize` scaling. The result goes through a lowpass to the return.
 - **Changing effects.** Settings glide with a 15 ms time constant. A new reverb length builds its impulse off the audio thread and crossfades in.
 - **Hi-hat choking.** As in JS, an open hat closes at the first closed hat scheduled during it, and a closure that has begun is irreversible. Modal (hand-percussion) slots never choke.
 
@@ -133,7 +131,8 @@ The audio thread never allocates or frees memory. Finished buffers and replaced 
 ## Development
 
 ```sh
-cargo test --release      # 24 tests: renders vs JS, merges, validation, WAV, scheduling, choke, sends, cache
+cargo test                # adds a check that the audio thread never allocates (debug builds only)
+cargo test --release      # 27 tests: renders vs JS, merges, validation, WAV, scheduling, choke, sends, cache
 cargo clippy --all-targets
 node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and tests/data/golden.json
 ```
@@ -141,13 +140,12 @@ node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and te
 - `src/params.rs`: voices, the 73 parameters, presets, merging and validation.
 - `src/render.rs`: the synthesizer.
 - `src/wav.rs`: the WAV encoder.
-- `src/kits.rs`: sound packs, loaded from `data/kits.json`, which is generated from the JS sources so no tuned value is retyped.
+- `src/kits.rs`: sound packs, loaded from `data/kits.json`, which is generated from the JS sources so no tuned value is retyped, plus the acoustic Bromos kit in `data/bromos-kit.json`.
 - `src/effects.rs`: the delay and reverb buses.
 - `src/engine.rs`: the audio-thread processor.
 - `src/synth.rs`: `DrumSynth`, the live, preview and offline hosts.
 - `src/lab/`: the sound-lab state and lookahead sequencer (scheduling 100 ms ahead every 25 ms), plus the parameter groups. Both skins share it.
-- `src/ui/`: the crug sound lab.
-- `shrug-ui/`: the shrug sound lab (`bromos-shrug`).
+- `src/ui/`: the sound lab window: `shrug_skin.rs` (the default) and `crug_skin/`.
 
 ## License
 

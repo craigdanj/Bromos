@@ -2,7 +2,8 @@
 //!
 //! ```text
 //! bromos                                   open the sound lab
-//! bromos --kit latin --no-audio            options: --kit, --voice, --device N, --no-audio, --play
+//! bromos --kit latin --no-audio            options: --kit, --voice, --device N, --no-audio, --play,
+//!                                          --size 1520x960, --skin shrug|crug (default shrug)
 //! bromos render snare -o snare.wav         one hit  [--kit ID] [--velocity V] [--sample-rate N] [--set key=value …]
 //! bromos samples DIR                       every kit to DIR/<kit>/<voice or instrument>.wav (npm run samples)
 //! bromos kits                              list kits, voices and instruments
@@ -53,7 +54,17 @@ fn main() {
 
 #[cfg(feature = "gui")]
 fn gui(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    let skin = match arg(args, "--skin") {
+        Some(s) => s.parse()?,
+        None => Default::default(),
+    };
+    let size = arg(args, "--size").and_then(|s| {
+        let (w, h) = s.split_once('x')?;
+        Some([w.parse().ok()?, h.parse().ok()?])
+    });
     bromos::ui::run(bromos::ui::Options {
+        skin,
+        size,
         kit: arg(args, "--kit"),
         voice: arg(args, "--voice"),
         device: arg(args, "--device").and_then(|d| d.parse().ok()),
