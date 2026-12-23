@@ -1,5 +1,5 @@
-//! The audio-thread half of [`DrumSynth`](crate::DrumSynth): a Soniclaw
-//! [`AudioProcessor`] that plays pre-rendered hits.
+//! The audio-thread half of [`DrumSynth`](crate::DrumSynth): an Ichos
+//! [`Plugin`] that plays pre-rendered hits.
 //!
 //! It mirrors the Web Audio graph of the JS class per hit:
 //! `buffer → gain (velocity, choke ramp, 5 ms stop fade) → equal-power stereo panner →
@@ -7,12 +7,11 @@
 //! [`SendBus`]. Hits are scheduled on the sample clock. Nothing here allocates or
 //! frees memory: buffers and retired convolvers go back to the control thread.
 
-use crate::effects::{build_reverb, EffectSettings, Glide, SendBus};
+use crate::effects::{build_reverb, stereo, EffectSettings, Glide, SendBus, StereoReverb};
 use crate::params::Voice;
-use soniclaw::core::{AudioBuffer, AudioProcessor, Error, ProcessContext, ProcessSpec};
-use soniclaw::dsp::stereo_convolution::StereoConvolution;
+use ichos::params::NoParams;
+use ichos::prelude::*;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
-use std::sync::Arc;
 
 /// Control → audio messages.
 pub enum Command {
@@ -22,7 +21,7 @@ pub enum Command {
     SetVolume(f64),
     SetEffects(EffectSettings),
     /// A new impulse, built for the given sample rate.
-    SetReverb(f64, Box<StereoConvolution>),
+    SetReverb(f64, Box<StereoReverb>),
     ClearEffects,
     SetChoke {
         enabled: bool,
@@ -46,7 +45,7 @@ pub struct TriggerCommand {
 /// Audio → control: things to free off the audio thread.
 pub enum Garbage {
     Buffer(Arc<[f32]>),
-    Reverb(Box<StereoConvolution>),
+    Reverb(Box<StereoReverb>),
 }
 
 /// State the audio thread publishes.
@@ -56,7 +55,6 @@ pub struct EngineShared {
     pub frame: AtomicU64,
     /// Sample rate as `f64` bits (0 before `prepare`).
     pub sample_rate: AtomicU64,
-    pub max_block: AtomicUsize,
     /// Hits counted against the polyphony limit (scheduled or playing).
     pub active: AtomicUsize,
     /// Output peak since the UI last read it, as `f32` bits.
@@ -127,12 +125,12 @@ impl Playback {
 }
 
 pub struct Processor {
+    params: Arc<NoParams>,
     shared: Arc<EngineShared>,
     commands: rtrb::Consumer<Command>,
     garbage: rtrb::Producer<Garbage>,
     effects_settings: EffectSettings,
     sr: f64,
-    channels: usize,
     playbacks: Vec<Playback>,
     bus: Option<SendBus>,
     /// Effects exist (JS `_effects !== null`).
@@ -143,9 +141,10 @@ pub struct Processor {
     choke_fade: f64,
     max_voices: usize,
     frame: u64,
-    dry: Vec<f32>,
-    delay_in: Vec<f32>,
-    reverb_in: Vec<f32>,
+    // Left and right, one block each.
+    dry: [Vec<f32>; 2],
+    delay_in: [Vec<f32>; 2],
+    reverb_in: [Vec<f32>; 2],
 }
 
 pub struct ProcessorOptions {
@@ -164,12 +163,12 @@ impl Processor {
         o: ProcessorOptions,
     ) -> Self {
         Self {
+            params: Arc::new(NoParams),
             shared,
             commands,
             garbage,
             effects_settings: o.effects,
             sr: 48_000.0,
-            channels: 2,
             playbacks: Vec::with_capacity(256),
             bus: None,
             effects_live: false,
@@ -179,9 +178,9 @@ impl Processor {
             choke_fade: o.choke_fade,
             max_voices: o.max_voices,
             frame: 0,
-            dry: vec![],
-            delay_in: vec![],
-            reverb_in: vec![],
+            dry: stereo(0),
+            delay_in: stereo(0),
+            reverb_in: stereo(0),
         }
     }
 
@@ -364,22 +363,57 @@ impl Processor {
     }
 }
 
-impl AudioProcessor for Processor {
-    fn prepare(&mut self, spec: ProcessSpec) -> Result<(), Error> {
-        self.sr = spec.sample_rate;
-        self.channels = spec.channels.max(1);
-        let block = spec.max_block_frames.max(1);
-        self.dry = vec![0.0; block * 2];
-        self.delay_in = vec![0.0; block * 2];
-        self.reverb_in = vec![0.0; block * 2];
-        let reverb = build_reverb(self.sr, block, self.effects_settings.reverb_decay);
+impl Default for Processor {
+    /// A player nothing is connected to: it stays silent. [`DrumSynth`](crate::DrumSynth)
+    /// makes connected ones with [`Processor::new`].
+    fn default() -> Self {
+        let options = crate::SynthOptions::default();
+        Self::new(
+            Arc::default(),
+            rtrb::RingBuffer::new(1).1,
+            rtrb::RingBuffer::new(1).0,
+            ProcessorOptions {
+                volume: options.volume,
+                max_voices: options.max_voices,
+                choke_enabled: options.choke_enabled,
+                choke_fade: options.choke_fade,
+                effects: options.effects,
+            },
+        )
+    }
+}
+
+impl Plugin for Processor {
+    const INFO: PluginInfo = PluginInfo {
+        name: "Bromos",
+        vendor: "Bromos",
+        id: "dev.bromos.drums",
+        version: env!("CARGO_PKG_VERSION"),
+        wants_midi: false,
+        ..PluginInfo::instrument()
+    };
+    type Params = NoParams;
+
+    fn params(&self) -> Arc<NoParams> {
+        self.params.clone()
+    }
+
+    fn prepare(&mut self, config: &ProcessConfig) -> bool {
+        if config.output_channels != 2 {
+            return false;
+        }
+        self.sr = config.sample_rate;
+        let block = config.max_block_frames.max(1);
+        self.dry = stereo(block);
+        self.delay_in = stereo(block);
+        self.reverb_in = stereo(block);
+        let reverb = build_reverb(self.sr, self.effects_settings.reverb_decay);
         self.bus = Some(SendBus::new(self.sr, block, &self.effects_settings, reverb));
         self.volume = Glide::new(self.volume.target, 0.01, self.sr);
-        self.shared.max_block.store(block, Ordering::Release);
         self.shared
             .sample_rate
             .store(self.sr.to_bits(), Ordering::Release);
-        Ok(())
+        true
     }
 
     fn reset(&mut self) {
@@ -388,7 +422,15 @@ impl AudioProcessor for Processor {
         }
     }
 
-    fn process(&mut self, buffer: &mut AudioBuffer<'_>, _context: &ProcessContext<'_>) {
+    fn tail(&self) -> Tail {
+        Tail::Infinite
+    }
+
+    fn process(
+        &mut self,
+        buffer: &mut Buffer<'_, '_>,
+        _context: &mut ProcessContext<'_>,
+    ) -> ProcessStatus {
         let frames = buffer.frames();
         let now = self.frame;
         while let Ok(cmd) = self.commands.pop() {
@@ -399,25 +441,22 @@ impl AudioProcessor for Processor {
                 let _ = self.garbage.push(Garbage::Reverb(old));
             }
         }
-        if self.dry.len() < frames * 2 {
-            buffer.clear();
-            return;
+        if self.dry[0].len() < frames {
+            return ProcessStatus::Error("process called before prepare");
         }
         let sr = self.sr;
-        let (mut dry_buf, mut delay_buf, mut reverb_buf) = (
-            std::mem::take(&mut self.dry),
-            std::mem::take(&mut self.delay_in),
-            std::mem::take(&mut self.reverb_in),
-        );
-        let dry = &mut dry_buf[..frames * 2];
-        let delay_in = &mut delay_buf[..frames * 2];
-        let reverb_in = &mut reverb_buf[..frames * 2];
-        dry.fill(0.0);
-        delay_in.fill(0.0);
-        reverb_in.fill(0.0);
+        let Self {
+            dry,
+            delay_in,
+            reverb_in,
+            ..
+        } = self;
+        for block in [&mut *dry, &mut *delay_in, &mut *reverb_in] {
+            block.iter_mut().for_each(|c| c[..frames].fill(0.0));
+        }
         let block_end = now + frames as u64;
         let mut finished = false;
-        for p in &mut self.playbacks {
+        for p in &self.playbacks {
             let stop = p.stop_frame(sr);
             if p.start >= block_end {
                 continue;
@@ -432,19 +471,22 @@ impl AudioProcessor for Processor {
                 let idx = (n - p.start) as usize;
                 let Some(&s) = p.buffer.get(idx) else { break };
                 let v = s * p.gain(nf, sr) as f32;
-                let (l, r) = (v * p.gain_l, v * p.gain_r);
-                let k = (n - now) as usize * 2;
-                dry[k] += l;
-                dry[k + 1] += r;
-                if sends {
-                    delay_in[k] += l * p.delay_send;
-                    delay_in[k + 1] += r * p.delay_send;
-                    reverb_in[k] += l * p.reverb_send;
-                    reverb_in[k + 1] += r * p.reverb_send;
+                let k = (n - now) as usize;
+                for (c, x) in [v * p.gain_l, v * p.gain_r].into_iter().enumerate() {
+                    dry[c][k] += x;
+                    if sends {
+                        delay_in[c][k] += x * p.delay_send;
+                        reverb_in[c][k] += x * p.reverb_send;
+                    }
                 }
             }
             if stop <= block_end as f64 {
                 finished = true;
+            }
+        }
+        if self.effects_live {
+            if let Some(bus) = &mut self.bus {
+                bus.process(delay_in, reverb_in, dry, frames);
             }
         }
         if finished {
@@ -459,34 +501,16 @@ impl AudioProcessor for Processor {
             }
             self.refresh_chokes(block_end);
         }
-        if self.effects_live {
-            if let Some(bus) = &mut self.bus {
-                bus.process(delay_in, reverb_in, dry);
-            }
-        }
-        // Master gain, then out to however many channels the device has.
-        let ch = self.channels;
+        // Master gain. Ichos copies left and right to the device.
         let mut peak = 0.0f32;
-        for (n, frame) in buffer.samples_mut().chunks_exact_mut(ch).enumerate() {
+        for n in 0..frames {
             let g = self.volume.next() as f32;
-            let (l, r) = (
-                (dry[n * 2] * g).clamp(-1.0, 1.0),
-                (dry[n * 2 + 1] * g).clamp(-1.0, 1.0),
-            );
-            peak = peak.max(l.abs()).max(r.abs());
-            if ch == 1 {
-                frame[0] = 0.5 * (l + r);
-            } else {
-                frame[0] = l;
-                frame[1] = r;
-                for x in &mut frame[2..] {
-                    *x = 0.0;
-                }
+            for (c, dry) in self.dry.iter().enumerate() {
+                let x = (dry[n] * g).clamp(-1.0, 1.0);
+                peak = peak.max(x.abs());
+                buffer.channel_mut(c)[n] = x;
             }
         }
-        self.dry = dry_buf;
-        self.delay_in = delay_buf;
-        self.reverb_in = reverb_buf;
         self.frame = block_end;
         self.shared.frame.store(block_end, Ordering::Release);
         self.shared
@@ -496,5 +520,6 @@ impl AudioProcessor for Processor {
         if peak > prev {
             self.shared.peak.store(peak.to_bits(), Ordering::Relaxed);
         }
+        ProcessStatus::Normal
     }
 }

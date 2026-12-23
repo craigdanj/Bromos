@@ -7,13 +7,12 @@
 //!   with the filter output also feeding the return gain;
 //! * reverb: `pre-delay DelayNode → ConvolverNode (normalize = true) → lowpass → return gain`,
 //!   using the same seeded two-channel noise impulse and Web Audio's normalisation, on
-//!   Soniclaw's partitioned [`StereoConvolution`];
+//!   Ichos's partitioned zero-latency [`Convolver`];
 //! * parameter changes glide like `setTargetAtTime(value, now, 0.015)`.
 
 use crate::params::{check, Error};
+use ichos::dsp::Convolver;
 use serde::{Deserialize, Serialize};
-use soniclaw::core::{AudioBuffer, AudioProcessor, ProcessContext, ProcessSpec, Transport};
-use soniclaw::dsp::stereo_convolution::{ConvolutionMode, StereoConvolution, StereoImpulse};
 use std::f64::consts::PI;
 
 const TAU: f64 = PI * 2.0;
@@ -105,12 +104,12 @@ impl EffectSettings {
 }
 
 /// The reverb's impulse response: two independent seeded noise channels, low-passed at
-/// 8 kHz, decaying to −60 dB over `decay` seconds. Interleaved stereo, already scaled
-/// by Web Audio's convolver normalisation.
-pub fn reverb_impulse(sample_rate: f64, decay: f64) -> Vec<f32> {
+/// 8 kHz, decaying to −60 dB over `decay` seconds. Left and right, already scaled by Web
+/// Audio's convolver normalisation.
+pub fn reverb_impulse(sample_rate: f64, decay: f64) -> [Vec<f32>; 2] {
     let length = (sample_rate * decay).ceil() as usize;
-    let mut data = vec![0.0f32; length * 2];
-    for channel in 0..2 {
+    let mut data = [vec![0.0f32; length], vec![0.0f32; length]];
+    for (channel, samples) in data.iter_mut().enumerate() {
         let mut seed: u32 = if channel == 0 {
             0x1234_5678
         } else {
@@ -118,7 +117,7 @@ pub fn reverb_impulse(sample_rate: f64, decay: f64) -> Vec<f32> {
         };
         let mut low = 0.0f64;
         let alpha = 1.0 - (-TAU * 8000f64.min(sample_rate * 0.4) / sample_rate).exp();
-        for i in 0..length {
+        for (i, sample) in samples.iter_mut().enumerate() {
             seed ^= seed << 13;
             seed ^= seed >> 17;
             seed ^= seed << 5;
@@ -128,43 +127,56 @@ pub fn reverb_impulse(sample_rate: f64, decay: f64) -> Vec<f32> {
                 * (-6.907755 * t / decay).exp()
                 * (t / 0.005).min(1.0)
                 * ((length - 1 - i) as f64 / (sample_rate * 0.01)).min(1.0);
-            data[i * 2 + channel] = s as f32;
+            *sample = s as f32;
         }
     }
-    let scale = normalization_scale(&data, 2, sample_rate);
-    data.iter_mut().for_each(|x| *x *= scale);
+    let scale = normalization_scale(&data, sample_rate);
+    data.iter_mut().flatten().for_each(|x| *x *= scale);
     data
 }
 
 /// Web Audio `ConvolverNode` normalisation (`normalize = true`).
-fn normalization_scale(data: &[f32], channels: usize, sample_rate: f64) -> f32 {
+fn normalization_scale(data: &[Vec<f32>; 2], sample_rate: f64) -> f32 {
     const GAIN_CALIBRATION: f64 = 0.00125;
     const GAIN_CALIBRATION_SAMPLE_RATE: f64 = 44100.0;
     const MIN_POWER: f64 = 0.000125;
-    let frames = data.len() / channels;
-    let mut power: f64 = data.iter().map(|&x| (x as f64) * (x as f64)).sum();
-    power = (power / (channels * frames) as f64).sqrt();
+    let samples = data[0].len() + data[1].len();
+    // Summed frame by frame, as the JS port always has: the order sets the last bits.
+    let mut power: f64 = data[0]
+        .iter()
+        .zip(&data[1])
+        .flat_map(|(&l, &r)| [l, r])
+        .map(|x| (x as f64) * (x as f64))
+        .sum();
+    power = (power / samples as f64).sqrt();
     if !power.is_finite() || power < MIN_POWER {
         power = MIN_POWER;
     }
     (1.0 / power * GAIN_CALIBRATION * GAIN_CALIBRATION_SAMPLE_RATE / sample_rate) as f32
 }
 
-/// A prepared stereo convolver for `decay` seconds at `spec` (control thread only).
-pub fn build_reverb(
-    spec_rate: f64,
-    max_block: usize,
-    decay: f64,
-) -> Option<Box<StereoConvolution>> {
-    let impulse = StereoImpulse::new(reverb_impulse(spec_rate, decay), 2, spec_rate).ok()?;
-    let mut conv = StereoConvolution::new(impulse, ConvolutionMode::ZeroLatency, 0).ok()?;
-    conv.prepare(ProcessSpec {
-        sample_rate: spec_rate,
-        max_block_frames: max_block,
-        channels: 2,
-    })
-    .ok()?;
-    Some(Box::new(conv))
+/// The reverb's convolution: each channel through its own impulse response.
+pub struct StereoReverb([Convolver; 2]);
+
+impl StereoReverb {
+    /// Convolve `input` into `wet`, replacing its contents.
+    fn process(&mut self, input: &[Vec<f32>; 2], wet: &mut [Vec<f32>; 2], frames: usize) {
+        for ((conv, x), y) in self.0.iter_mut().zip(input).zip(wet) {
+            conv.process(&x[..frames], &mut [&mut y[..frames]]);
+        }
+    }
+    fn reset(&mut self) {
+        self.0.iter_mut().for_each(Convolver::reset);
+    }
+}
+
+/// The convolver for a reverb of `decay` seconds (allocates: control thread only).
+pub fn build_reverb(sample_rate: f64, decay: f64) -> Option<Box<StereoReverb>> {
+    let [left, right] = reverb_impulse(sample_rate, decay);
+    Some(Box::new(StereoReverb([
+        Convolver::new(&[left]).ok()?,
+        Convolver::new(&[right]).ok()?,
+    ])))
 }
 
 /// `setTargetAtTime` with a fixed time constant.
@@ -284,9 +296,9 @@ pub struct SendBus {
     delay_filter: [Lowpass; 2],
     pre_delay: [DelayLine; 2],
     reverb_filter: [Lowpass; 2],
-    reverb: Option<Box<StereoConvolution>>,
+    reverb: Option<Box<StereoReverb>>,
     /// The convolver being replaced, faded out over [`XFADE`] frames.
-    old_reverb: Option<Box<StereoConvolution>>,
+    old_reverb: Option<Box<StereoReverb>>,
     xfade: usize,
     delay_time: Glide,
     feedback: Glide,
@@ -296,18 +308,25 @@ pub struct SendBus {
     reverb_tone: Glide,
     reverb_level: Glide,
     tones: (f64, f64),
-    scratch: Vec<f32>,
-    scratch_old: Vec<f32>,
+    /// The convolver input, left and right.
+    pre: [Vec<f32>; 2],
+    wet: [Vec<f32>; 2],
+    wet_old: [Vec<f32>; 2],
 }
 
 const XFADE: usize = 1024;
+
+/// Silent left and right blocks of `frames` samples.
+pub(crate) fn stereo(frames: usize) -> [Vec<f32>; 2] {
+    [vec![0.0; frames], vec![0.0; frames]]
+}
 
 impl SendBus {
     pub fn new(
         sr: f64,
         max_block: usize,
         settings: &EffectSettings,
-        reverb: Option<Box<StereoConvolution>>,
+        reverb: Option<Box<StereoReverb>>,
     ) -> Self {
         let g = |v: f64| Glide::new(v, TAU_PARAM, sr);
         let mut bus = Self {
@@ -333,8 +352,9 @@ impl SendBus {
             reverb_tone: g(settings.reverb_tone),
             reverb_level: g(settings.reverb_level),
             tones: (f64::NAN, f64::NAN),
-            scratch: vec![0.0; max_block * 2],
-            scratch_old: vec![0.0; max_block * 2],
+            pre: stereo(max_block),
+            wet: stereo(max_block),
+            wet_old: stereo(max_block),
         };
         bus.update_filters(true);
         bus
@@ -364,10 +384,7 @@ impl SendBus {
     }
 
     /// Swap in a new impulse; returns the convolver to dispose of off the audio thread.
-    pub fn replace_reverb(
-        &mut self,
-        next: Box<StereoConvolution>,
-    ) -> Option<Box<StereoConvolution>> {
+    pub fn replace_reverb(&mut self, next: Box<StereoReverb>) -> Option<Box<StereoReverb>> {
         let retired = self.old_reverb.take();
         self.old_reverb = self.reverb.replace(next);
         self.xfade = 0;
@@ -375,7 +392,7 @@ impl SendBus {
     }
 
     /// Take the convolver whose crossfade has finished, if any.
-    pub fn retire(&mut self) -> Option<Box<StereoConvolution>> {
+    pub fn retire(&mut self) -> Option<Box<StereoReverb>> {
         if self.xfade >= XFADE {
             self.old_reverb.take()
         } else {
@@ -420,10 +437,14 @@ impl SendBus {
         self.tones = (dt, rt);
     }
 
-    /// Process one block. `delay_in`/`reverb_in` are interleaved stereo sends; the wet
-    /// returns are added to `out` (interleaved stereo).
-    pub fn process(&mut self, delay_in: &[f32], reverb_in: &[f32], out: &mut [f32]) {
-        let frames = out.len() / 2;
+    /// Process `frames` samples. The wet returns are added to `out`.
+    pub fn process(
+        &mut self,
+        delay_in: &[Vec<f32>; 2],
+        reverb_in: &[Vec<f32>; 2],
+        out: &mut [Vec<f32>; 2],
+        frames: usize,
+    ) {
         // Delay: read → filter → feedback + return.
         for n in 0..frames {
             let d = self.delay_time.next() * self.sr;
@@ -436,37 +457,24 @@ impl SendBus {
             }
             for c in 0..2 {
                 let y = self.delay_filter[c].tick(self.delay[c].read(d - 1.0));
-                self.delay[c].write(delay_in[n * 2 + c] as f64 + fb * y);
-                out[n * 2 + c] += (level * y) as f32;
+                self.delay[c].write(delay_in[c][n] as f64 + fb * y);
+                out[c][n] += (level * y) as f32;
             }
             // Pre-delay into the convolver input.
             let pd = self.pre_delay_time.next() * self.sr;
             for c in 0..2 {
-                self.pre_delay[c].write(reverb_in[n * 2 + c] as f64);
-                self.scratch[n * 2 + c] = self.pre_delay[c].read(pd) as f32;
+                self.pre_delay[c].write(reverb_in[c][n] as f64);
+                self.pre[c][n] = self.pre_delay[c].read(pd) as f32;
             }
         }
-        let wet = &mut self.scratch[..frames * 2];
-        let ctx = ProcessContext {
-            events: &[],
-            transport: Transport::default(),
-        };
         if let Some(old) = &mut self.old_reverb {
             if self.xfade < XFADE {
-                let old_wet = &mut self.scratch_old[..frames * 2];
-                old_wet.copy_from_slice(wet);
-                if let Ok(mut b) = AudioBuffer::new(old_wet, 2) {
-                    old.process(&mut b, &ctx);
-                }
+                old.process(&self.pre, &mut self.wet_old, frames);
             }
         }
         match &mut self.reverb {
-            Some(r) => {
-                if let Ok(mut b) = AudioBuffer::new(wet, 2) {
-                    r.process(&mut b, &ctx);
-                }
-            }
-            None => wet.fill(0.0),
+            Some(r) => r.process(&self.pre, &mut self.wet, frames),
+            None => self.wet.iter_mut().for_each(|w| w[..frames].fill(0.0)),
         }
         for n in 0..frames {
             let level = self.reverb_level.next();
@@ -478,12 +486,12 @@ impl SendBus {
                 1.0
             };
             for c in 0..2 {
-                let mut x = self.scratch[n * 2 + c];
+                let mut x = self.wet[c][n];
                 if mix_new < 1.0 {
-                    x = x * mix_new + self.scratch_old[n * 2 + c] * (1.0 - mix_new);
+                    x = x * mix_new + self.wet_old[c][n] * (1.0 - mix_new);
                 }
                 let y = self.reverb_filter[c].tick(x as f64);
-                out[n * 2 + c] += (level * y) as f32;
+                out[c][n] += (level * y) as f32;
             }
         }
     }

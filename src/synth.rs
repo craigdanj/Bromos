@@ -2,24 +2,21 @@
 //!
 //! Hits are rendered on the calling thread (cached, up to 64 parameter combinations)
 //! and handed to the audio thread's [`Processor`] through a lock-free queue, with an
-//! absolute start time on the audio clock. Audio runs on a Soniclaw [`OutputHost`]; if
-//! no output device can be opened the same engine runs on a paced thread ("preview"),
-//! and [`DrumSynth::offline`] drives it by hand for rendering and tests.
+//! absolute start time on the audio clock. Audio runs in an Ichos [`Session`]; if no
+//! output device can be opened the session runs in real time without one ("preview"),
+//! and [`DrumSynth::offline`] drives the engine by hand for rendering and tests.
 
 use crate::effects::{build_reverb, EffectSettings};
 use crate::engine::{Command, EngineShared, Garbage, Processor, ProcessorOptions, TriggerCommand};
 use crate::params::{check, merge_params, velocity_params, BodyModel, Error, Params, Patch, Voice};
 use crate::render::{render_params, RenderOptions};
-use soniclaw::core::ProcessSpec;
-use soniclaw::device::{OutputHost, Telemetry};
-use soniclaw::engine::Engine;
+use ichos::standalone::{Session, SessionState};
+use ichos::{EventOutput, OwnedBuffer, Plugin, ProcessConfig, ProcessContext};
 use std::collections::{HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
 
-/// Frames per audio callback block.
+/// Frames per block of an [`OfflineEngine`].
 pub const BLOCK: usize = 256;
 const CACHE_SIZE: usize = 64;
 
@@ -31,7 +28,7 @@ pub enum Output {
     Default,
     /// Output device by index (see [`DrumSynth::output_devices`]).
     Device(usize),
-    /// No device: run the engine on a paced thread and discard the audio.
+    /// No device: run the engine in real time and discard the audio.
     Preview,
 }
 
@@ -86,98 +83,41 @@ pub struct Hit {
     pub when: f64,
 }
 
-struct Preview {
-    stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Drop for Preview {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
-    }
-}
-
-/// The device stream lives on its own thread (cpal streams can't move between
-/// threads), which keeps `DrumSynth` `Send`.
-struct LiveHost {
-    stop: std::sync::mpsc::Sender<()>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Drop for LiveHost {
-    fn drop(&mut self) {
-        let _ = self.stop.send(());
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
-    }
-}
-
-/// Open `device` on a thread that owns the stream until the returned host is dropped.
-fn start_live(engine: Engine, device: Option<usize>) -> Result<(LiveHost, String), String> {
-    let (ready_tx, ready_rx) = std::sync::mpsc::channel::<Result<String, String>>();
-    let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
-    let thread = std::thread::Builder::new()
-        .name("bromos-output".into())
-        .spawn(move || {
-            match OutputHost::start(
-                engine,
-                device,
-                BLOCK,
-                vec![],
-                Arc::new(Telemetry::default()),
-            ) {
-                Ok(host) => {
-                    let _ = ready_tx.send(Ok(format!(
-                        "{} · {} Hz",
-                        host.device_name, host.spec.sample_rate
-                    )));
-                    let _ = stop_rx.recv();
-                    drop(host);
-                }
-                Err(e) => {
-                    let _ = ready_tx.send(Err(e.to_string()));
-                }
-            }
-        })
-        .map_err(|e| e.to_string())?;
-    match ready_rx.recv() {
-        Ok(Ok(status)) => Ok((
-            LiveHost {
-                stop: stop_tx,
-                thread: Some(thread),
-            },
-            status,
-        )),
-        Ok(Err(e)) => {
-            let _ = thread.join();
-            Err(e)
-        }
-        Err(_) => Err("the output thread stopped".into()),
-    }
-}
-
 enum Host {
-    Live(#[allow(dead_code)] LiveHost),
-    Preview(#[allow(dead_code)] Preview),
+    /// A device, or preview. Dropping the session stops the audio.
+    Session(Box<Session<Processor>>),
     Offline,
 }
 
 /// Drives an offline [`DrumSynth`] engine: pull audio a block at a time.
 pub struct OfflineEngine {
-    engine: Engine,
-    block: usize,
+    processor: Processor,
+    buffer: OwnedBuffer,
+    events: EventOutput,
+    sample_rate: f64,
 }
 
 impl OfflineEngine {
     /// Render `frames` frames of interleaved stereo.
     pub fn render(&mut self, frames: usize) -> Vec<f32> {
         let mut out = vec![0.0f32; frames * 2];
-        for chunk in out.chunks_mut(self.block * 2) {
-            let _ = self.engine.process(chunk, &[]);
+        for chunk in out.chunks_mut(BLOCK * 2) {
+            let Self {
+                processor,
+                buffer,
+                events,
+                sample_rate,
+            } = self;
+            buffer.with_buffer(chunk.len() / 2, |b| {
+                let mut context = ProcessContext::new(&[], events, *sample_rate);
+                // As a host does: the guard reports allocations in debug builds.
+                let _audio_thread = ichos::audio_thread::enter();
+                processor.process(b, &mut context);
+                for (n, frame) in chunk.chunks_exact_mut(2).enumerate() {
+                    frame[0] = b.channel(0)[n];
+                    frame[1] = b.channel(1)[n];
+                }
+            });
         }
         out
     }
@@ -209,9 +149,9 @@ fn validate(o: &SynthOptions) -> Result<(), Error> {
 }
 
 impl DrumSynth {
-    /// Output device names.
+    /// Output device names, the system default first.
     pub fn output_devices() -> Vec<String> {
-        OutputHost::devices().unwrap_or_default()
+        Session::<Processor>::output_devices()
     }
 
     /// Start a player on `options.output`. If the device can't be opened it falls back
@@ -219,41 +159,31 @@ impl DrumSynth {
     pub fn new(options: SynthOptions) -> Result<Self, Error> {
         validate(&options)?;
         let (mut synth, processor) = Self::parts(&options);
-        let mut engine = Engine::default();
-        engine.push(processor);
-        let device = match options.output {
-            Output::Default => Some(None),
-            Output::Device(i) => Some(Some(i)),
-            Output::Preview => None,
+        let mut session = Session::new(processor);
+        let started = match options.output {
+            Output::Default => session.start(None).map_err(|e| e.to_string()),
+            Output::Device(i) => match Self::output_devices().get(i) {
+                Some(name) => session.start(Some(name)).map_err(|e| e.to_string()),
+                None => Err(format!("no output device {i}")),
+            },
+            Output::Preview => Err(String::new()),
         };
-        if let Some(device) = device {
-            match start_live(engine, device) {
-                Ok((host, status)) => {
-                    // Wait for `prepare` so the sample rate is known before the first render.
-                    for _ in 0..200 {
-                        if synth.shared.sample_rate() > 0.0 {
-                            break;
-                        }
-                        std::thread::sleep(Duration::from_millis(5));
-                    }
-                    synth.status = status;
-                    synth.host = Host::Live(host);
-                    return Ok(synth);
-                }
-                Err(e) => {
-                    synth.status = format!("No audio output ({e}); running silently");
-                    // The failed host consumed the engine (and its queues): start over.
-                    let (mut s2, processor) = Self::parts(&options);
-                    s2.status = std::mem::take(&mut synth.status);
-                    synth = s2;
-                    engine = Engine::default();
-                    engine.push(processor);
-                }
-            }
-        } else {
-            synth.status = "Audio disabled (preview)".into();
+        // `start` prepares the engine, so the sample rate is known before the first render.
+        synth.status = match (started, session.state()) {
+            (
+                Ok(()),
+                SessionState::Live {
+                    device,
+                    sample_rate,
+                },
+            ) => format!("{device} · {sample_rate} Hz"),
+            (Err(e), _) if !e.is_empty() => format!("No audio output ({e}); running silently"),
+            _ => "Audio disabled (preview)".into(),
+        };
+        if !matches!(session.state(), SessionState::Live { .. }) {
+            session.start_preview();
         }
-        synth.start_preview(engine);
+        synth.host = Host::Session(Box::new(session));
         Ok(synth)
     }
 
@@ -263,23 +193,27 @@ impl DrumSynth {
         sample_rate: u32,
     ) -> Result<(Self, OfflineEngine), Error> {
         validate(&options)?;
-        let (mut synth, processor) = Self::parts(&options);
-        let mut engine = Engine::default();
-        engine.push(processor);
-        engine
-            .prepare(ProcessSpec {
-                sample_rate: sample_rate as f64,
-                max_block_frames: BLOCK,
-                channels: 2,
-            })
-            .map_err(|e| Error::Type(format!("engine: {e:?}")))?;
-        synth.host = Host::Offline;
+        let (mut synth, mut processor) = Self::parts(&options);
+        let config = ProcessConfig {
+            sample_rate: sample_rate as f64,
+            max_block_frames: BLOCK,
+            input_channels: 0,
+            output_channels: 2,
+            realtime: false,
+        };
+        if !processor.prepare(&config) {
+            return Err(Error::Type(format!(
+                "engine: can't run at {sample_rate} Hz"
+            )));
+        }
         synth.status = format!("Offline · {sample_rate} Hz");
         Ok((
             synth,
             OfflineEngine {
-                engine,
-                block: BLOCK,
+                processor,
+                buffer: OwnedBuffer::new(2, BLOCK),
+                events: EventOutput::with_capacity(0),
+                sample_rate: config.sample_rate,
             },
         ))
     }
@@ -322,48 +256,13 @@ impl DrumSynth {
         (synth, processor)
     }
 
-    fn start_preview(&mut self, mut engine: Engine) {
-        let sr = 48_000.0;
-        if engine
-            .prepare(ProcessSpec {
-                sample_rate: sr,
-                max_block_frames: BLOCK,
-                channels: 2,
-            })
-            .is_err()
-        {
-            return;
-        }
-        let stop = Arc::new(AtomicBool::new(false));
-        let s2 = stop.clone();
-        let thread = std::thread::Builder::new()
-            .name("bromos-preview".into())
-            .spawn(move || {
-                let mut buf = vec![0.0f32; BLOCK * 2];
-                let block = Duration::from_secs_f64(BLOCK as f64 / sr);
-                let mut next = Instant::now();
-                while !s2.load(Ordering::Relaxed) {
-                    let _ = engine.process(&mut buf, &[]);
-                    next += block;
-                    let now = Instant::now();
-                    if next > now {
-                        std::thread::sleep(next - now);
-                    } else {
-                        next = now;
-                    }
-                }
-            })
-            .ok();
-        self.host = Host::Preview(Preview { stop, thread });
-    }
-
     /// Device name and rate, or why there's no sound.
     pub fn status(&self) -> &str {
         &self.status
     }
     /// Playing through a real output device.
     pub fn is_live(&self) -> bool {
-        matches!(self.host, Host::Live(_))
+        matches!(&self.host, Host::Session(s) if matches!(s.state(), SessionState::Live { .. }))
     }
     /// The engine's sample rate (48 kHz before it starts).
     pub fn sample_rate(&self) -> f64 {
@@ -425,8 +324,7 @@ impl DrumSynth {
         settings.validate()?;
         let rebuild = settings.reverb_decay != self.effects.reverb_decay;
         let reverb = if rebuild {
-            let max_block = self.shared.max_block.load(Ordering::Acquire).max(BLOCK);
-            build_reverb(self.sample_rate(), max_block, settings.reverb_decay)
+            build_reverb(self.sample_rate(), settings.reverb_decay)
         } else {
             None
         };

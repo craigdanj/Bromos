@@ -1,4 +1,4 @@
-//! The Soniclaw playback engine, driven offline: scheduling, cancellation, polyphony,
+//! The Ichos playback engine, driven offline: scheduling, cancellation, polyphony,
 //! hi-hat choking, effect sends and caching (ported from the JS playback, choke and
 //! effects tests).
 
@@ -343,11 +343,13 @@ fn configure_merges_and_invalid_values_are_rejected() {
 
 #[test]
 fn reverb_impulse_is_deterministic_stereo_and_decays() {
-    let a = effects::reverb_impulse(48_000.0, 1.6);
-    assert_eq!(a, effects::reverb_impulse(48_000.0, 1.6));
-    assert_eq!(a.len(), 2 * (48_000.0f64 * 1.6).ceil() as usize);
-    let l: Vec<f32> = a.iter().step_by(2).copied().collect();
-    let r: Vec<f32> = a.iter().skip(1).step_by(2).copied().collect();
+    let [l, r] = effects::reverb_impulse(48_000.0, 1.6);
+    assert_eq!(
+        [l.clone(), r.clone()],
+        effects::reverb_impulse(48_000.0, 1.6)
+    );
+    assert_eq!(l.len(), (48_000.0f64 * 1.6).ceil() as usize);
+    assert_eq!(l.len(), r.len());
     assert_ne!(l, r);
     let n = l.len();
     assert!(energy(&l[..n / 4]) > 100.0 * energy(&l[n * 3 / 4..]));

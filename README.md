@@ -1,6 +1,6 @@
 # Bromos
 
-A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): deterministic percussion synthesis with a desktop sound lab. Audio runs on **Soniclaw** and the interface is built with **crug**.
+A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): deterministic percussion synthesis with a desktop sound lab. Audio runs on **[Ichos](https://github.com/craigdanj/Ichos)** and the interface is built with **crug**.
 
 ![The sound lab](docs/sound-lab.png)
 
@@ -15,7 +15,7 @@ Every sound is synthesized from oscillators, filtered seeded noise and envelopes
 
 ## Run it
 
-Clone this repository next to `Soniclaw`, `crug` and `shrug`, as in `~/projects`:
+Clone this repository next to `Ichos`, `crug` and `shrug`, as in `~/projects`:
 
 ```sh
 cargo run --release                         # open the sound lab
@@ -70,7 +70,7 @@ cargo run --release -p bromos-shrug                 # same options as the crug a
 cargo run --release -p bromos-shrug -- --kit latin --play
 ```
 
-shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Soniclaw` and `crug`. Both skins share `bromos::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
+shrug is on egui 0.32 and crug on 0.38, so the shrug skin lives in its own crate in this workspace. It expects `shrug` next to this repository, like `Ichos` and `crug`. Both skins share `bromos::lab`, which holds the sound-lab state, the lookahead sequencer and the parameter-group definitions.
 
 ## Command line
 
@@ -122,10 +122,10 @@ Parameter names are the JS ones (`"pitchSweepSemitones"`), so JS patches and sav
 
 ## How playback works
 
-Hits are rendered on the calling thread and cached, up to 64 parameter combinations, as in the JS class. Each hit reaches the audio thread through a lock-free queue with a start frame on the sample clock. The audio thread runs a Soniclaw `AudioProcessor` that rebuilds the Web Audio graph for every hit: gain (velocity, choke ramp, 5 ms stop fade), then an equal-power panner, then the master. Each hit's delay and reverb sends tap off after the panner.
+Hits are rendered on the calling thread and cached, up to 64 parameter combinations, as in the JS class. Each hit reaches the audio thread through a lock-free queue with a start frame on the sample clock. The audio thread runs an Ichos `Plugin` in a standalone `Session`; it rebuilds the Web Audio graph for every hit: gain (velocity, choke ramp, 5 ms stop fade), then an equal-power panner, then the master. Each hit's delay and reverb sends tap off after the panner.
 
 - **Delay.** A filtered feedback delay. The lowpass sits inside the loop, at Q −3.0103 dB as in Web Audio.
-- **Reverb.** A pre-delay feeds Soniclaw's partitioned `StereoConvolution`, using the same seeded two-channel impulse and Web Audio's `normalize` scaling. The result goes through a lowpass to the return.
+- **Reverb.** A pre-delay feeds Ichos's partitioned zero-latency `Convolver`, one per channel, using the same seeded two-channel impulse and Web Audio's `normalize` scaling. The result goes through a lowpass to the return.
 - **Changing effects.** Settings glide with a 15 ms time constant. A new reverb length builds its impulse off the audio thread and crossfades in.
 - **Hi-hat choking.** As in JS, an open hat closes at the first closed hat scheduled during it, and a closure that has begun is irreversible. Modal (hand-percussion) slots never choke.
 
