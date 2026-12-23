@@ -1,6 +1,6 @@
-//! Bromos sound lab — the shrug skin.
+//! The shrug skin, the sound lab's default.
 //!
-//! The same engine, kits and sequencer as the crug sound lab (`bromos::lab`), drawn
+//! The same engine, kits and sequencer as the crug sound lab ([`crate::lab`]), drawn
 //! with the shrug (`egui_audio`) widgets and its full colour language:
 //!
 //! * every voice owns a colour, used by its pad, its row in the pattern grid, its step
@@ -9,19 +9,16 @@
 //!   body values, violet for modulation (FM, bends, velocity), blue for noise and
 //!   filters, teal for resonances and sends, coral for impact and drive;
 //! * teal marks what is active (playhead, selection), coral what is loud or stops.
-//!
-//! ```text
-//! bromos-shrug [--kit ID] [--voice KEY] [--device N] [--no-audio] [--play] [--size 1520x960]
-//! ```
 
-use bromos::effects::EFFECT_PARAMS;
-use bromos::lab::groups::{
+use super::Options;
+use crate::effects::EFFECT_PARAMS;
+use crate::lab::groups::{
     self, effect_format, shows, split, visible, Group, EFFECT_LABELS, GROUPS, GUIRO_NOTE, RES1_NOTE,
 };
-use bromos::lab::{Core, Shared, LEVELS, STEPS};
-use bromos::params::spec;
-use bromos::synth::{Output, SynthOptions};
-use bromos::{
+use crate::lab::{Core, Shared, LEVELS, STEPS};
+use crate::params::spec;
+use crate::synth::{Output, SynthOptions};
+use crate::{
     kits, render_params, wav, BodyModel, BodyWaveform, DrumSynth, EffectSettings, Params,
     RenderOptions, TransientType, Voice,
 };
@@ -82,16 +79,6 @@ fn accent_color(ui: &Ui, a: Accent) -> Color32 {
     Skin::of(ui).accent(a).solid
 }
 
-struct Options {
-    kit: Option<String>,
-    voice: Option<String>,
-    device: Option<usize>,
-    no_audio: bool,
-    play: bool,
-    screenshot: Option<String>,
-    size: [f32; 2],
-}
-
 struct App {
     shared: Shared,
     selected: Voice,
@@ -112,28 +99,7 @@ struct App {
     screenshot: Option<String>,
 }
 
-fn arg(args: &[String], key: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == key)
-        .and_then(|i| args.get(i + 1).cloned())
-}
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let o = Options {
-        kit: arg(&args, "--kit"),
-        voice: arg(&args, "--voice"),
-        device: arg(&args, "--device").and_then(|d| d.parse().ok()),
-        no_audio: args.iter().any(|a| a == "--no-audio"),
-        play: args.iter().any(|a| a == "--play"),
-        screenshot: arg(&args, "--screenshot"),
-        size: arg(&args, "--size")
-            .and_then(|s| {
-                s.split_once('x')
-                    .and_then(|(w, h)| Some([w.parse().ok()?, h.parse().ok()?]))
-            })
-            .unwrap_or([1520.0, 960.0]),
-    };
+pub(super) fn run(o: Options) -> Result<(), Box<dyn std::error::Error>> {
     let output = if o.no_audio {
         Output::Preview
     } else {
@@ -176,14 +142,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size(o.size)
+            .with_inner_size(o.size.unwrap_or([1520.0, 960.0]))
             .with_min_inner_size([1280.0, 780.0])
-            .with_icon(std::sync::Arc::new(egui::IconData { rgba: bromos::icon::rgba(256), width: 256, height: 256 }))
+            .with_icon(std::sync::Arc::new(egui::IconData { rgba: crate::icon::rgba(256), width: 256, height: 256 }))
             .with_title("Bromos"),
         ..Default::default()
     };
     eframe::run_native(
-        "Bromos (shrug)",
+        "Bromos",
         options,
         Box::new(|cc| {
             install_fonts(&cc.egui_ctx);
@@ -209,7 +175,7 @@ fn install_fonts(ctx: &egui::Context) {
     fonts.font_data.insert(
         LOGO_FONT.into(),
         std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
-            "../assets/Michroma-Regular.ttf"
+            "../../assets/Michroma-Regular.ttf"
         ))),
     );
     fonts.families.insert(

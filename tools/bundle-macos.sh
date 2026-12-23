@@ -2,8 +2,7 @@
 # Build Bromos.app, a macOS app bundle with the Bromos icon, so Finder,
 # Launchpad, the Dock and Desktop aliases show it.
 #
-#   tools/bundle-macos.sh              crug skin  -> target/bundle/Bromos.app
-#   tools/bundle-macos.sh --shrug      multicolour (shrug) skin instead
+#   tools/bundle-macos.sh              -> target/bundle/Bromos.app
 #   tools/bundle-macos.sh --install    also copy it to ~/Applications
 #
 # The icon comes from docs/logo/bromos-icon.svg (rendered with Quick Look,
@@ -12,22 +11,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ "$(uname -s)" = Darwin ] || { echo "macOS only" >&2; exit 1; }
 
-BIN=bromos PKG=bromos INSTALL=0
+INSTALL=0
 for a in "$@"; do
   case "$a" in
-    --shrug) BIN=bromos-shrug PKG=bromos-shrug ;;
+    --shrug) ;; # the default skin now
     --install) INSTALL=1 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
 
-cargo build --release -p "$PKG"
+cargo build --release
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
 APP=target/bundle/Bromos.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "target/release/$BIN" "$APP/Contents/MacOS/Bromos"
+cp target/release/bromos "$APP/Contents/MacOS/Bromos"
 
 # icon: SVG -> 1024px PNG -> every iconset size -> .icns
 TMP=$(mktemp -d)
@@ -64,7 +63,7 @@ PLIST
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 # ad-hoc signature so a local build opens
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
-echo "built $APP ($BIN)"
+echo "built $APP"
 
 if [ "$INSTALL" = 1 ]; then
   mkdir -p "$HOME/Applications"

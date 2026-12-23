@@ -225,24 +225,15 @@ name = "bromos"
 version = "1.4.0"
 dependencies = [
  "crug",
+ "eframe 0.32.3",
  "eframe 0.38.0",
+ "egui 0.32.3",
  "egui 0.38.0",
+ "egui_audio",
  "ichos",
  "rfd",
  "rtrb",
  "serde",
- "serde_json",
-]
-
-[[package]]
-name = "bromos-shrug"
-version = "1.4.0"
-dependencies = [
- "bromos",
- "eframe 0.32.3",
- "egui 0.32.3",
- "egui_audio",
- "rfd",
  "serde_json",
 ]
 
