@@ -4,12 +4,13 @@ A Rust port of [Drum Synth JS](https://github.com/craigdanj/Drum-Synth-JS): dete
 
 ![The sound lab](docs/sound-lab.png)
 
-Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `bromos samples` writes WAVs byte-identical to `npm run samples`.
+Every sound is synthesized from oscillators, filtered seeded noise and envelopes, and none is sampled. The renderer is a line-by-line port of `render()` in `drum-synth.js` and produces the **same samples as the JS library**. All 240 kit renders in the test fixtures match exactly, and `bromos samples` writes WAVs byte-identical to `npm run samples`, apart from the Bromos kit, which is retuned here.
 
 ## What's included
 
 - **73 parameters per voice** across eight slots (kick, snare, clap, closed hat, open hat, tom, rim, cowbell): pitch sweep and bend, body oscillator shapes, FM, five body resonances, the modal hand-percussion body, noise and metallic layers with filter sweeps, clap bursts, transients, velocity response and drive.
 - **15 sound packs**: the 13 sound-lab kits (Middle Eastern, Latin, West African, Indian I and II, Bromos, 808-inspired, Electro / FM, Minimal, Industrial, Deep / Dub, Retro Arcade, Soft / Dusty), plus the library-only `original` and `808`. The world-percussion packs come with instrument names and their audition grooves.
+- **An acoustic Bromos kit.** The JS library's version is electronic; here it is retuned as a natural rock and pop kit, with drum-head modes, decays and spectra set against recordings of a real kit, and a little room reverb on every voice (*Dry kit* removes it). The changes are in `data/bromos-kit.json`.
 - **Playback** with sample-accurate scheduling, a 32-voice limit, hi-hat choking, equal-power panning, and shared delay and convolution-reverb sends.
 
 ## Run it
@@ -133,7 +134,7 @@ The audio thread never allocates or frees memory. Finished buffers and replaced 
 ## Development
 
 ```sh
-cargo test --release      # 24 tests: renders vs JS, merges, validation, WAV, scheduling, choke, sends, cache
+cargo test --release      # 26 tests: renders vs JS, merges, validation, WAV, scheduling, choke, sends, cache
 cargo clippy --all-targets
 node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and tests/data/golden.json
 ```
@@ -141,7 +142,7 @@ node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and te
 - `src/params.rs`: voices, the 73 parameters, presets, merging and validation.
 - `src/render.rs`: the synthesizer.
 - `src/wav.rs`: the WAV encoder.
-- `src/kits.rs`: sound packs, loaded from `data/kits.json`, which is generated from the JS sources so no tuned value is retyped.
+- `src/kits.rs`: sound packs, loaded from `data/kits.json`, which is generated from the JS sources so no tuned value is retyped, plus the acoustic Bromos kit in `data/bromos-kit.json`.
 - `src/effects.rs`: the delay and reverb buses.
 - `src/engine.rs`: the audio-thread processor.
 - `src/synth.rs`: `DrumSynth`, the live, preview and offline hosts.
