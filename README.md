@@ -134,6 +134,7 @@ The audio thread never allocates or frees memory. Finished buffers and replaced 
 ## Development
 
 ```sh
+cargo test                # adds a check that the audio thread never allocates (debug builds only)
 cargo test --release      # 26 tests: renders vs JS, merges, validation, WAV, scheduling, choke, sends, cache
 cargo clippy --all-targets
 node tools/export-kits.mjs ../Drum-Synth-JS   # regenerate data/kits.json and tests/data/golden.json
